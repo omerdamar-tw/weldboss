@@ -46,6 +46,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--spark);outline-offs
     <div class="logo">Weld<b>Boss</b></div>
     <span class="pill" id="money">$250</span>
     <span class="pill" id="rep">★ 0</span>
+    <button class="lang" id="sndBtn" aria-label="ses">🔊</button>
     <button class="lang" id="langBtn">EN</button>
   </div>
   <div class="clock">
@@ -489,6 +490,46 @@ function queueTip(id){if(!S.tips[id]&&!S.tipQ.includes(id))S.tipQ.push(id)}
 function toast(msg,cls=''){const d=document.createElement('div');d.className=cls;d.textContent=msg;const box=$('toast');box.prepend(d);while(box.children.length>3)box.lastChild.remove();setTimeout(()=>d.remove(),3200)}
 function fly(txt){const s=document.createElement('span');s.className='fly';s.textContent=txt;$('top').appendChild(s);setTimeout(()=>s.remove(),1300)}
 
+/* ---- Ses (Web Audio ile üretilir, dosya yok) ---- */
+let AC=null,MS=null;
+function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)();MS=AC.createGain();MS.gain.value=.6;MS.connect(AC.destination)}catch(e){AC=null}}
+  if(AC&&AC.state==='suspended')AC.resume().catch(()=>{});return AC}
+const on=()=>!S.mute&&ac();
+function tone(f,t0,d,type,v,dest){const o=AC.createOscillator(),g=AC.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t0);
+  g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(v,t0+.006);g.gain.exponentialRampToValueAtTime(.0001,t0+d);o.connect(g);g.connect(dest||MS);o.start(t0);o.stop(t0+d+.05);return o}
+let NB=null;function nbuf(){if(!NB){const n=AC.sampleRate*2;NB=AC.createBuffer(1,n,AC.sampleRate);const c=NB.getChannelData(0);for(let i=0;i<n;i++)c[i]=Math.random()*2-1}return NB}
+function noise(t0,d,v,f0,f1,q,type){const s=AC.createBufferSource();s.buffer=nbuf();const fl=AC.createBiquadFilter();fl.type=type||'bandpass';fl.Q.value=q||1;
+  fl.frequency.setValueAtTime(f0,t0);fl.frequency.exponentialRampToValueAtTime(f1,t0+d);const g=AC.createGain();g.gain.setValueAtTime(v,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+d);
+  s.connect(fl);fl.connect(g);g.connect(MS);s.start(t0,Math.random());s.stop(t0+d+.05)}
+const SFX={
+  tick(){if(!on())return;tone(1100,AC.currentTime,.035,'triangle',.05)},
+  coin(){if(!on())return;const t=AC.currentTime;tone(1318.5,t,.1,'square',.06);tone(1760,t+.08,.4,'square',.06);
+    [0,.06,.12,.18,.24].forEach((d,i)=>tone(2400+i*260,t+.22+d,.18,'triangle',.05));noise(t+.2,.35,.05,6000,8000,.8,'highpass')},
+  buy(){if(!on())return;const t=AC.currentTime;noise(t,.08,.15,2500,1500,2);tone(880,t+.06,.12,'square',.05);tone(1175,t+.14,.3,'triangle',.07)},
+  ding(){if(!on())return;const t=AC.currentTime;tone(1046.5,t,.9,'sine',.12);tone(1568,t+.12,.9,'sine',.09);tone(2093,t+.12,.6,'sine',.03)},
+  arc(){if(!on())return;const t=AC.currentTime;for(let i=0;i<34;i++){const d=Math.random()*.03+.01;noise(t+i*.035+Math.random()*.02,d,.12+Math.random()*.1,3500,2500,.6)}noise(t,1.3,.04,900,700,.5)},
+  tea(){if(!on())return;const t=AC.currentTime;noise(t,.9,.05,1200,500,1.2);[.5,.75,.95].forEach((d,i)=>{tone(3150+i*120,t+d,.35,'sine',.09);tone(4700,t+d,.2,'sine',.03)})},
+  shutter(){if(!on())return;const t=AC.currentTime;for(let i=0;i<16;i++)noise(t+i*.055,.05,.12,1500-i*45,900,4);tone(70,t+.95,.35,'sine',.35);noise(t+.95,.2,.15,300,120,1,'lowpass')}};
+/* Giriş müziği: Re hicaz, saz benzeri tel + dem + def */
+const MUS={on:0,timer:null,next:0,i:0,nodes:[]};
+const HZ={D4:293.66,Eb4:311.13,Fs4:369.99,G4:392,A4:440,Bb4:466.16,C5:523.25,D5:587.33,_:0};
+const MEL=[['A4',1],['A4',1],['Bb4',1],['A4',1],['G4',1],['Fs4',1],['Eb4',1],['D4',1],['Fs4',1],['G4',1],['A4',1],['Bb4',1],['A4',3],['_',1],
+  ['D5',1],['C5',1],['Bb4',1],['A4',1],['G4',1],['A4',1],['Bb4',1],['G4',1],['Fs4',1],['Eb4',1],['Fs4',1],['G4',1],['D4',3],['_',1]];
+const BEAT=.28;
+function pluck(f,t,d){const o=AC.createOscillator(),o2=AC.createOscillator(),fl=AC.createBiquadFilter(),g=AC.createGain();
+  o.type='sawtooth';o2.type='triangle';o.frequency.value=f;o2.frequency.value=f*2.003;fl.type='lowpass';fl.frequency.setValueAtTime(3200,t);fl.frequency.exponentialRampToValueAtTime(600,t+d);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.09,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(fl);o2.connect(fl);fl.connect(g);g.connect(MS);o.start(t);o2.start(t);o.stop(t+d+.05);o2.stop(t+d+.05)}
+function drum(t,low){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(low?95:180,t);o.frequency.exponentialRampToValueAtTime(low?50:110,t+.12);
+  g.gain.setValueAtTime(low?.22:.08,t);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.connect(g);g.connect(MS);o.start(t);o.stop(t+.2)}
+function musTick(){if(!MUS.on||!AC)return;while(MUS.next<AC.currentTime+.4){const [n,l]=MEL[MUS.i%MEL.length];const t=MUS.next;
+    if(HZ[n])pluck(HZ[n],t,BEAT*l+.25);if(MUS.i%4===0)drum(t,1);else if(MUS.i%2===0)drum(t,0);
+    MUS.next+=BEAT*l;MUS.i++}MUS.timer=setTimeout(musTick,100)}
+function musStart(){if(MUS.on||!on())return;MUS.on=1;MUS.i=0;MUS.next=AC.currentTime+.1;
+  const dg=AC.createGain();dg.gain.setValueAtTime(0,AC.currentTime);dg.gain.linearRampToValueAtTime(.035,AC.currentTime+2);dg.connect(MS);
+  [146.83,220].forEach(f=>{const o=AC.createOscillator();o.type='triangle';o.frequency.value=f;o.connect(dg);o.start();MUS.nodes.push(o)});MUS.dg=dg;musTick()}
+function musStop(){if(!MUS.on)return;MUS.on=0;clearTimeout(MUS.timer);if(AC&&MUS.dg){const t=AC.currentTime;MUS.dg.gain.setTargetAtTime(0,t,.3);MUS.nodes.forEach(o=>{try{o.stop(t+1.5)}catch(e){}})}MUS.nodes=[]}
+document.addEventListener('pointerdown',()=>{if(S.mute)return;ac();if($('intro').classList.contains('on'))musStart()},{passive:true});
+
 /* ---- Eylemler ---- */
 function startJob(id){
   const j=S.board.find(x=>x.id===id);if(!j||!canDo(j))return;
@@ -501,28 +542,28 @@ function startJob(id){
   if(adv){S.money+=adv;toast(`${t('advL')}: +${fmt(adv)}`,'g')}
   const h=hoursOf(j,o);
   S.active.push({id:j.id,tr:j.tr,en:j.en,pay,adv,left:h,total:h,m:o.m.id,crew:j.crew||1,ready:0});
-  S.board=S.board.filter(x=>x.id!==id);
+  S.board=S.board.filter(x=>x.id!==id);SFX.arc();
   if(!S.tips.aci)queueTip('aci');
   save();render()}
 function deliver(id){const a=S.active.find(x=>x.id===id);if(!a||!a.ready)return;
   const got=a.pay-a.adv;S.money+=got;S.earned+=a.pay;S.done++;S.dDone++;S.dEarn+=a.pay;
   const r=1+Math.floor(a.pay/150);S.rep+=r;S.active=S.active.filter(x=>x.id!==id);
-  fly('+'+fmt(got));toast(`✓ ${nm(a)} ${t('done')}  +${fmt(got)}  ★+${r}`,'g');
+  fly('+'+fmt(got));SFX.coin();toast(`✓ ${nm(a)} ${t('done')}  +${fmt(got)}  ★+${r}`,'g');
   const nb=refill();save();render()}
 function buy(k,packs){const it=ITEMS[k];
   if((S.inv[k]||0)+it.q*packs>cap(k)+.01)return toast(t('full'),'r');
   const price=priceOf(k)*packs*(packs>=5?.9:1);if(price>S.money)return toast(t('noMoney'),'r');
-  S.money-=price;S.inv[k]=(S.inv[k]||0)+it.q*packs;toast(`${nm(it)} ×${packs} ${t('bought')}`,'g');save();render()}
-function buyMach(id){const m=MI[id];if(m.usd>S.money)return toast(t('noMoney'),'r');S.money-=m.usd;S.own[id]=1;
+  S.money-=price;SFX.buy();S.inv[k]=(S.inv[k]||0)+it.q*packs;toast(`${nm(it)} ×${packs} ${t('bought')}`,'g');save();render()}
+function buyMach(id){const m=MI[id];if(m.usd>S.money)return toast(t('noMoney'),'r');S.money-=m.usd;S.own[id]=1;SFX.buy();
   refill();toast(`${m.n} ${t('bought')}`,'g');save();render()}
-function move(i){const l=LVL[i];if(l.p>S.money)return toast(t('noMoney'),'r');S.money-=l.p;S.lvl=i;refill();toast(`${nm(l)} — ${t('cur')}`,'g');save();render()}
+function move(i){const l=LVL[i];if(l.p>S.money)return toast(t('noMoney'),'r');S.money-=l.p;S.lvl=i;SFX.buy();refill();toast(`${nm(l)} — ${t('cur')}`,'g');save();render()}
 function sellScrap(){let v=0;for(const k in S.scrap){v+=S.scrap[k]*SCRAP[k];S.scrap[k]=0}if(v<.5)return;S.money+=v;toast(`${t('scrapSold')}: +${fmt(v)}`,'g');save();render()}
 
 /* ---- Zaman ---- */
 function hourTick(silent){
   S.hour++;let readied=0;
-  for(const a of S.active)if(!a.ready){a.left--;if(a.left<=0){a.ready=1;readied++;if(!silent)toast(`🔔 ${nm(a)} ${t('ready')}`,'g')}}
-  if(S.hour>=18){S.phase='night';acc=0}
+  for(const a of S.active)if(!a.ready){a.left--;if(a.left<=0){a.ready=1;readied++;if(!silent){toast(`🔔 ${nm(a)} ${t('ready')}`,'g');SFX.ding()}}}
+  if(S.hour>=18){S.phase='night';acc=0;if(!silent)SFX.shutter()}
   return readied}
 function nextDay(){
   S.day++;S.hour=8;const rent=LVL[S.lvl].rent;S.money-=rent;S._rent=rent;
@@ -653,13 +694,13 @@ ${hocaFace(200,120,3)}<rect x="270" y="150" width="70" height="60" rx="8" fill="
 <rect x="300" y="226" width="50" height="38" rx="5" fill="#1f5fae"/><rect x="306" y="234" width="20" height="9" fill="#14212b"/><text x="308" y="241" font-size="7" fill="#7cff9b">90</text>
 <text x="200" y="70" font-size="40" font-weight="800" fill="#fff" text-anchor="middle" font-family="Rubik,sans-serif">Weld<tspan fill="#ff7a1a">Boss</tspan></text></svg>`];
 let iIdx=0,iTimer=null;
-function showIntro(){iIdx=0;$('intro').classList.add('on');drawIntro()}
+function showIntro(){iIdx=0;$('intro').classList.add('on');drawIntro();if(AC)musStart()}
 function drawIntro(){clearTimeout(iTimer);
   $('istage').innerHTML=IS[iIdx]();$('icap').textContent=t('introT')[iIdx];
   $('idots').innerHTML=IS.map((_,i)=>`<i class="${i===iIdx?'on':''}"></i>`).join('');
   $('iskip').textContent=t('skip');$('inext').textContent=iIdx===IS.length-1?t('begin'):t('next');
   if(iIdx<IS.length-1)iTimer=setTimeout(()=>{iIdx++;drawIntro()},6000)}
-function endIntro(){clearTimeout(iTimer);$('intro').classList.remove('on');if(S.phase==='intro'){S.phase='morning';refill();save();render();morning()}}
+function endIntro(){clearTimeout(iTimer);musStop();$('intro').classList.remove('on');if(S.phase==='intro'){S.phase='morning';refill();save();render();morning()}}
 
 /* ---- Pencereler ---- */
 function modal(html){$('mbox').innerHTML=html;$('modal').classList.add('on')}
@@ -736,7 +777,7 @@ function pShop(){
 function render(){
   document.documentElement.lang=S.lang;
   $('money').textContent=fmt(S.money);$('money').classList.toggle('neg',S.money<0);
-  $('rep').textContent='★ '+S.rep;$('langBtn').textContent=S.lang==='tr'?'EN':'TR';
+  $('rep').textContent='★ '+S.rep;$('sndBtn').textContent=S.mute?'🔇':'🔊';$('langBtn').textContent=S.lang==='tr'?'EN':'TR';
   $('dayLbl').textContent=`${t('day')} ${S.day} · ${String(S.hour).padStart(2,'0')}:00${S.phase==='night'?' 🌙':''}`;
   document.querySelectorAll('.spd').forEach(b=>b.classList.toggle('on',+b.dataset.s===S.speed));
   $('nightBox').innerHTML=S.phase==='night'?`<div class="night" style="margin-top:12px"><b>🌙 ${t('nightT')}</b><span>${t('nightS')}: ${S.dDone} ${t('jobsDone')} · +${fmt(S.dEarn)}</span><button class="go big" id="nextBtn">${t('nextDay')} →</button></div>`
@@ -751,9 +792,11 @@ function render(){
   $('note').textContent={jobs:t('noteJobs'),market:t('noteMarket'),shop:t('noteShop')}[tab];
   scene();live()}
 function goTab(x){tab=x;render();$('tabs').scrollIntoView({behavior:'smooth',block:'start'})}
-function bismillah(){closeModal();S.phase='day';acc=0;if(!S.tips.hello){queueTip('aci');S.tips.hello=1}save();render()}
+function bismillah(){SFX.tea();closeModal();S.phase='day';acc=0;if(!S.tips.hello){queueTip('aci');S.tips.hello=1}save();render()}
 
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(!b.dataset.dlv&&!b.dataset.buy&&!b.dataset.mach&&!b.dataset.move&&!b.dataset.start&&b.id!=='teaBtn'&&b.id!=='teaBtn2')SFX.tick();
+  if(b.id==='sndBtn'){S.mute=!S.mute;if(S.mute)musStop();else{ac();if($('intro').classList.contains('on'))musStart()}save();render();return}
   if(b.dataset.start)startJob(+b.dataset.start);
   else if(b.dataset.dlv)deliver(+b.dataset.dlv);
   else if(b.dataset.buy)buy(b.dataset.buy,+b.dataset.q);
