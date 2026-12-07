@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WeldBoss</title>
+<meta name="claude:search" content="WeldBoss is a mobile-first welding workshop tycoon game in Turkish and English. It opens with a short illustrated story of Ali Usta, who starts welding under his village house on the shore of Lake Bafa, then the player takes customer jobs, buys real welding machines, consumables and equipment priced in US dollars, gets tips from a mentor called Ömer Hoca and grows from a basement to an airport-scale contractor. Each day starts with tea and a Bismillah button and ends when the shutter comes down.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm village workshop game, calm days, quick taps
+   IDEA: Ali Usta's workshop wall — job tickets pinned up, machines on the floor, tea in the morning
+   PICTURE: live illustrated workshop + a six-scene story opening at Lake Bafa
+   COLOUR and TYPE: machine blue dominant, concrete ground, spark orange accent; Rubik
+   LAYOUT: status bar, scene, benches, tabs (jobs, market, workshop) */
+:root{color-scheme:light dark;--bg:light-dark(#ece7de,#14171b);--card:light-dark(#fffdf9,#1f242a);--ink:light-dark(#1b1f24,#ece8e1);--mute:light-dark(#6a655d,#9aa1a8);--blue:light-dark(#1f5fae,#4d8fe0);--spark:#ff7a1a;--ok:light-dark(#2f7d3a,#5cc06a);--bad:light-dark(#b3261e,#ff7b70);--line:light-dark(#d8d1c4,#30363d);--soft:light-dark(#f3eee5,#262b31)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:0;border-radius:12px;min-height:44px}
+button:focus-visible,a:focus-visible{outline:3px solid var(--spark);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:0 12px 40px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--blue);color:#fff;padding:8px 12px}
+.top .row{max-width:560px;margin:0 auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.logo{font-weight:800;font-size:22px;letter-spacing:-.5px;margin-inline-end:auto}
+.logo b{color:var(--spark)}
+.pill{background:rgba(255,255,255,.16);border-radius:999px;padding:4px 10px;font-weight:500;white-space:nowrap;font-size:15px}
+.pill.neg{background:#b3261e}
+.lang{background:rgba(255,255,255,.16);min-height:36px;padding:0 10px;font-weight:700;font-size:14px}
+.clock{display:flex;gap:6px;align-items:center;max-width:560px;margin:6px auto 0}
+.clock .pill{flex:1;text-align:center}
+.spd{background:rgba(255,255,255,.16);min-height:36px;min-width:44px;font-weight:700;font-size:14px}
+.spd.on{background:#fff;color:var(--blue)}
+.daybar{height:4px;background:rgba(255,255,255,.2);border-radius:4px;max-width:560px;margin:6px auto 0;overflow:hidden}
+.daybar i{display:block;height:100%;background:var(--spark);width:0}
+@keyframes up{to{transform:translateY(-40px);opacity:0}}
+.fly{position:absolute;right:120px;top:40px;color:#7cff9b;font-weight:800;font-size:20px;animation:up 1.2s ease-out forwards;pointer-events:none}
+</style>
+<header class="top" id="top">
+  <div class="row">
+    <div class="logo">Weld<b>Boss</b></div>
+    <span class="pill" id="money">$250</span>
+    <span class="pill" id="rep">★ 0</span>
+    <button class="lang" id="langBtn">EN</button>
+  </div>
+  <div class="clock">
+    <span class="pill" id="dayLbl">Gün 1 · 08:00</span>
+    <button class="spd" data-s="0" aria-label="pause">❚❚</button>
+    <button class="spd on" data-s="1">1×</button>
+    <button class="spd" data-s="2">2×</button>
+    <button class="spd" data-s="4">4×</button>
+  </div>
+  <div class="daybar"><i id="dayFill"></i></div>
+</header>
+
+<style>
+.scene{margin:12px 0 0;border-radius:18px;overflow:hidden;background:#3b3631;aspect-ratio:400/220;position:relative}
+.scene svg{display:block;width:100%;height:100%}
+.place{position:absolute;left:10px;top:8px;background:rgba(0,0,0,.55);color:#fff;font-size:13px;padding:3px 9px;border-radius:999px}
+@keyframes fl{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes sp{0%{transform:translate(0,0);opacity:1}100%{transform:translate(var(--dx),var(--dy));opacity:0}}
+@keyframes steam{0%{transform:translateY(0);opacity:.7}100%{transform:translateY(-18px);opacity:0}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+.arc{animation:fl .18s infinite}
+.sp{animation:sp .7s linear infinite}
+.stm{animation:steam 2.2s ease-out infinite}
+.toast{display:grid;gap:6px;margin-top:8px}
+.toast div{background:#1b1f24;color:#fff;padding:10px 14px;border-radius:12px;font-size:15px;animation:tin .25s ease}
+.toast div.g{border-left:5px solid #5cc06a}.toast div.r{border-left:5px solid #ff7b70}
+@keyframes tin{from{opacity:0;transform:translateY(-6px)}}
+</style>
+<div class="wrap">
+<div class="scene"><span class="place" id="placeLbl"></span><svg id="sceneSvg" viewBox="0 0 400 220" aria-label="workshop"></svg></div>
+<div class="toast" id="toast"></div>
+
+<style>
+h2{font-size:18px;margin:18px 0 8px;font-weight:700}
+h3.grp{font-size:15px;margin:14px 2px 2px;color:var(--mute);font-weight:700}
+.slots{display:grid;gap:8px}
+.slot{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.slot.empty{border-style:dashed;color:var(--mute);text-align:center;padding:14px}
+.slot.ready{border:2px solid var(--ok)}
+.slot .t{display:flex;justify-content:space-between;gap:8px;font-weight:500}
+.bar{height:10px;background:var(--line);border-radius:6px;margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--spark),#ffc04d);border-radius:6px;transition:width .25s linear}
+.mute{color:var(--mute);font-size:14px}
+.night{background:#1d2633;color:#eef;border-radius:16px;padding:14px;display:grid;gap:10px}
+.night b{font-size:17px}
+.deliver{background:var(--ok);color:#fff;font-weight:800;width:100%;margin-top:8px;animation:pulse 1.4s infinite}
+</style>
+<div id="nightBox"></div>
+<h2 id="hBench">Tezgâhlar</h2>
+<div class="slots" id="slots"></div>
+
+<style>
+.tabs{position:sticky;top:96px;z-index:4;margin:16px 0 4px;background:var(--card);border:1px solid var(--line);border-radius:16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;box-shadow:0 4px 14px rgba(0,0,0,.08)}
+.tabs button{background:none;font-size:16px;font-weight:700;color:var(--mute);display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px}
+.tabs button svg{width:22px;height:22px}
+.tabs button.on{color:#fff;background:var(--blue)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.chips button{flex:none;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 14px;min-height:38px;font-size:14px;font-weight:500}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.list{display:grid;gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;display:grid;gap:8px}
+.card.own{border-color:var(--ok)}
+.card.hot{border-color:var(--spark)}
+.card .hd{display:flex;gap:10px;align-items:center}
+.ico{flex:none;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:light-dark(#e3ecf8,#22344d)}
+.ico svg{width:30px;height:30px}
+.card .nm{font-weight:700;line-height:1.25}
+.card .sub{font-size:13px;color:var(--mute)}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:13px;background:var(--soft);border-radius:12px;padding:3px 9px;overflow-wrap:anywhere}
+.tag.miss{background:light-dark(#fde5d4,#4a2b18)}
+.tag.m{background:light-dark(#e3ecf8,#22344d);color:var(--blue);font-weight:500}
+.tag.camp{background:var(--spark);color:#fff;font-weight:700}
+.money{font-weight:800;color:var(--ok);white-space:nowrap;font-size:18px}
+.price{font-weight:800;white-space:nowrap;font-size:18px}
+.price s{color:var(--mute);font-weight:500;font-size:14px;margin-inline-end:6px}
+.act{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.go{background:var(--blue);color:#fff;font-weight:700;padding:0 18px}
+.lock{font-size:13px;color:var(--bad);font-weight:500}
+.owned{font-weight:700;color:var(--ok)}
+.qty{font-weight:700;font-size:15px;white-space:nowrap}
+.btns{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.sm{background:light-dark(#e3ecf8,#22344d);color:var(--blue);font-weight:700;padding:0 12px}
+.hoca-btn{background:light-dark(#fff1e6,#3a2a1c);color:light-dark(#9a4a0c,#ffb27a);font-weight:700;padding:0 12px}
+.site{font-size:14px;font-weight:500;color:var(--blue);text-decoration:none;white-space:nowrap;padding:10px 2px}
+.calc{display:grid;grid-template-columns:1fr auto;gap:2px 12px;font-size:14px;background:var(--soft);border-radius:10px;padding:8px 10px}
+.calc b{text-align:right;white-space:nowrap}.calc .pos{color:var(--ok)}.calc .neg{color:var(--bad)}
+.calc .tot{border-top:1px solid var(--line);padding-top:3px;font-weight:700}
+.warn{font-size:13px;color:light-dark(#9a4a0c,#ffb27a)}
+.stat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.stat div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;text-align:center}
+.stat b{display:block;font-size:18px}
+.meter{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin-top:4px}
+.meter i{display:block;height:100%;background:var(--blue)}
+.qa summary{cursor:pointer;font-weight:700;padding:6px 0;list-style:none}
+.qa summary::before{content:'› ';color:var(--spark)}
+.qa p{margin:4px 0 8px;font-size:15px}
+.reset{background:none;color:var(--bad);text-decoration:underline;font-size:14px;margin-top:14px}
+.note{font-size:13px;color:var(--mute);margin:14px 2px 0}
+.modal{position:fixed;inset:0;z-index:10;background:rgba(0,0,0,.6);display:none;place-items:center;padding:16px}
+.modal.on{display:grid}
+.modal .box{background:var(--card);border-radius:18px;padding:18px;max-width:420px;width:100%;display:grid;gap:12px;max-height:90vh;overflow:auto}
+.modal h3{margin:0;font-size:20px}
+.hoca{display:flex;gap:12px;align-items:flex-start}
+.hoca svg{flex:none;width:64px;height:64px}
+.bubble{background:var(--soft);border-radius:14px;padding:10px 12px;font-size:15px}
+.big{min-height:52px;font-size:17px}
+</style>
+<nav class="tabs" id="tabs">
+  <button data-t="jobs" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg><span></span></button>
+  <button data-t="market"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l2-5h14l2 5M4 9v11h16V9M3 9h18M9 20v-6h6v6"/></svg><span></span></button>
+  <button data-t="shop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21V10l9-6 9 6v11M3 21h18M9 21v-7h6v7"/></svg><span></span></button>
+</nav>
+<h2 id="hTab"></h2>
+<div id="panel" class="list"></div>
+<p class="note" id="note"></p>
+</div>
+<div class="modal" id="modal"><div class="box" id="mbox"></div></div>
+
+<style>
+.intro{position:fixed;inset:0;z-index:20;background:#0f1720;display:none;flex-direction:column;color:#fff}
+.intro.on{display:flex}
+.intro .stage{flex:1;display:grid;place-items:center;padding:12px}
+.intro svg{width:100%;max-width:560px;border-radius:18px;display:block}
+.intro .cap{max-width:560px;margin:0 auto;padding:0 18px;font-size:19px;line-height:1.4;text-align:center;min-height:84px}
+.intro .bar2{display:flex;justify-content:space-between;align-items:center;max-width:560px;width:100%;margin:0 auto;padding:12px 18px calc(16px + env(safe-area-inset-bottom))}
+.dots{display:flex;gap:6px}.dots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.3)}.dots i.on{background:var(--spark)}
+.intro button{background:rgba(255,255,255,.14);color:#fff;padding:0 18px;font-weight:700}
+.intro button.main{background:var(--spark)}
+@keyframes fadein{from{opacity:0}}
+.intro .stage svg{animation:fadein .6s ease}
+</style>
+<div class="intro" id="intro">
+  <div class="stage" id="istage"></div>
+  <div class="cap" id="icap"></div>
+  <div class="bar2"><button id="iskip"></button><div class="dots" id="idots"></div><button class="main" id="inext"></button></div>
+</div>
+
+<script>
+{
+/* ===== Fiyat kaynağı: kaynaksarf.com (ikas), 8 Ara 2026. tl = sitedeki satış fiyatı.
+   Sabit kur: 1 USD = 51,00 TL (4 Ara 2026). Güncellemede sadece tl ve KUR değişir. ===== */
+const KUR=51.00, SITE='https://kaynaksarf.com/', HOUR=6000;
+const usd=tl=>tl/KUR;
+
+const L={
+tr:{day:'Gün',bench:'Tezgâhlar',empty:'Boş tezgâh — İşler sekmesinden iş al',jobs:'İşler',market:'Market',shop:'Atölye',
+hJobs:'Gelen işler',hMarket:'Kaynak marketi',hShop:'Atölye ve Ömer Hoca',start:'Başlat',rep:'İtibar',
+hours:'saat',left:'kaldı',buy:'Al',owned:'Sende var',stock:'Stok',noSlot:'Yeterli boş tezgâh yok. Biten işleri teslim et ya da atölyeni büyüt.',
+noMoney:'Paran yetmiyor.',done:'teslim edildi',ready:'hazır, teslim etmeyi bekliyor',deliver:'Teslim et',rent:'Kira ödendi',
+expired:'iş kaçtı, müşteri başka ustaya gitti',impatient:'Müşteri sabırsızlanıyor — bugün son gün',
+bought:'satın alındı',expires:'gün kaldı',slots:'tezgâh',rentL:'kira/gün',move:'Taşın',cur:'Şu an buradasın',
+done2:'Biten iş',earned:'Toplam kazanç',days:'Gün',reset:'Oyunu sıfırla',resetQ:'Oyunu sıfırlamak istiyor musun? Tüm ilerleme silinir.',yes:'Evet, sıfırla',no:'Vazgeç',
+payL:'Müşteri öder',costL:'Malzeme maliyeti',netL:'Cebine kalan',missL:'Eksik, başlatınca alınacak',advL:'Avans (başlarken)',
+noteJobs:'Eksik sarf ve malzeme Başlat deyince %10 acil alım farkıyla alınır. Marketten önceden almak daha ucuz.',
+noteMarket:'Makine, ekipman ve sarf fiyatları kaynaksarf.com satış fiyatlarıdır; 1 $ = 51,00 ₺ sabit kurla dolara çevrildi.',
+noteShop:'Dükkân 380V (3 faz) getirir, sanayi atölyesi lazere yer açar. Depo büyüdükçe daha çok malzeme tutabilirsin.',
+nobody:'Şu an uygun iş yok. Yarın yeni işler gelir.',site:'Sitede gör ↗',
+need380:'380V için dükkân gerekli',needLas:'Lazer için sanayi atölyesi gerekli',
+gM:'Elektrot (MMA)',gG:'Gazaltı (MIG/MAG)',gT:'TIG (DC)',gA:'TIG AC/DC',gP:'Plazma',gL:'Lazer',gE:'Ekipman',gC:'Sarf malzeme',gR:'Ham malzeme',all:'Hepsi',
+weak:'daha güçlü makine gerekli',needEq:'Gerekli ekipman',
+steel:'çelik',stainless:'paslanmaz',alu:'alüminyum',cutW:'kesim',cast:'döküm',
+pMMA:'Elektrot',pMIG:'Gazaltı',pTIG:'TIG',pACDC:'TIG AC',pLAS:'Lazer',pCUT:'Plazma',pSSE:'Paslanmaz elektrot',pENI:'Nikel elektrot',
+needTIG:'TIG makinesi',needMIG:'Gazaltı ya da TIG makinesi',prepL:'Hazırlık',weldL:'Kaynak',cutL:'Kesim',spoolL:'makara değişimi',bon_gon:'Gönye −%15',bon_tas2:'180 mm taşlama −%10',bon_plz:'Plazmayla kesim −%20',bon_kum:'Kumpas −%5',arcL:'ark',needACDC:'TIG AC/DC makinesi',needCUT:'plazma',needW:'kaynak makinesi',lowQ:'elektrotla paslanmaz: %15 düşük ücret',
+co2Hint:'5 kg üstü gazaltı işi: CO₂ ısıtıcı olmadan gazaltı kullanılamaz',
+duty:'çalışma',cap:'kaynak',cutCap:'kesim',pack:'paket',crew:'tezgâh birden',
+nightT:'Kepenk indi',nightS:'Bugün',jobsDone:'iş teslim',nextDay:'Sonraki güne geç',
+morning:'Sabah',tea:'Çayı demle · Bismillah',newJobs:'Panoda iş var',campT:'Kampanya',rentT:'Kira',noRent:'Kira yok, ev altı bizim',
+away:'Sen yokken atölye çalıştı',depo:'Depo',scrap:'Hurda kutusu',sellScrap:'Hurdacıya sat',scrapSold:'Hurda satıldı',full:'Depo dolu',
+askHoca:'Ömer Hoca\'ya sor',hocaQ:'Ömer Hoca\'ya sor',thanks:'Sağ ol hocam',more:'Devamını anlat',replay:'Hikâyeyi tekrar izle',
+skip:'Geç',next:'İleri',begin:'Başla',lvlLock:'Atölye seviyesi yetmiyor',optional:'İsteğe bağlı',
+introT:['Bafa Gölü\'nün kıyısında, zeytinliklerin arasında küçük bir köy…','Ali, köyün kırık dökük demirlerine bakıp hep aynı şeyi düşünürdü: "Bunları ben yapsam?"','Bir akşam cesaretini topladı ve kaynaksarf.com\'dan ilk makinesini sipariş etti.','Kargo geldi. Evin altındaki eski depo temizlendi, tezgâh kuruldu.','Ömer Hoca\'yı aradı. "Ali\'m, önce elektrot açısını doğru tut. Gerisi gelir."','İlk ark… ilk kıvılcım. Ali Usta\'nın hikâyesi başlıyor.']},
+en:{day:'Day',bench:'Benches',empty:'Empty bench — take a job from the Jobs tab',jobs:'Jobs',market:'Market',shop:'Workshop',
+hJobs:'Incoming jobs',hMarket:'Welding market',hShop:'Workshop and Ömer Hoca',start:'Start',rep:'Reputation',
+hours:'h',left:'left',buy:'Buy',owned:'Owned',stock:'Stock',noSlot:'Not enough free benches. Deliver finished jobs or grow your workshop.',
+noMoney:'Not enough money.',done:'delivered',ready:'ready, waiting for delivery',deliver:'Deliver',rent:'Rent paid',
+expired:'job lost, the customer went elsewhere',impatient:'Customer is getting impatient — last day',
+bought:'bought',expires:'days left',slots:'benches',rentL:'rent/day',move:'Move in',cur:'You are here',
+done2:'Jobs done',earned:'Total earned',days:'Days',reset:'Reset game',resetQ:'Reset the game? All progress will be lost.',yes:'Yes, reset',no:'Cancel',
+payL:'Customer pays',costL:'Material cost',netL:'You keep',missL:'Missing, bought on start',advL:'Advance (on start)',
+noteJobs:'Missing consumables are bought at a 10% rush price when you start. Buying ahead in the Market is cheaper.',
+noteMarket:'Machine, equipment and consumable prices are kaynaksarf.com prices, converted at a fixed 1 $ = 51.00 TRY.',
+noteShop:'The shop brings 380V three-phase power, the industrial unit makes room for lasers. A bigger store room holds more stock.',
+nobody:'No jobs right now. New jobs arrive tomorrow.',site:'View on site ↗',
+need380:'380V needs the corner shop',needLas:'Laser needs the industrial unit',
+gM:'Stick (MMA)',gG:'MIG/MAG',gT:'TIG (DC)',gA:'TIG AC/DC',gP:'Plasma',gL:'Laser',gE:'Equipment',gC:'Consumables',gR:'Raw materials',all:'All',
+weak:'stronger machine needed',needEq:'Equipment needed',
+steel:'steel',stainless:'stainless',alu:'aluminium',cutW:'cutting',cast:'cast iron',
+pMMA:'Stick',pMIG:'MIG',pTIG:'TIG',pACDC:'TIG AC',pLAS:'Laser',pCUT:'Plasma',pSSE:'Stainless electrode',pENI:'Nickel electrode',
+needTIG:'TIG welder',needMIG:'MIG or TIG welder',prepL:'Prep',weldL:'Weld',cutL:'Cut',spoolL:'spool changes',bon_gon:'Magnet square −15%',bon_tas2:'180 mm grinder −10%',bon_plz:'Plasma cutting −20%',bon_kum:'Weld gauge −5%',arcL:'arc',needACDC:'TIG AC/DC welder',needCUT:'plasma cutter',needW:'welder',lowQ:'stainless with stick: 15% lower pay',
+co2Hint:'MIG jobs over 5 kg need a CO₂ heater',
+duty:'duty',cap:'weld',cutCap:'cut',pack:'pack',crew:'benches at once',
+nightT:'Shutter is down',nightS:'Today',jobsDone:'jobs delivered',nextDay:'Go to next day',
+morning:'Morning',tea:'Brew the tea · Bismillah',newJobs:'Jobs on the board',campT:'Deal',rentT:'Rent',noRent:'No rent, the basement is ours',
+away:'The workshop kept working while you were away',depo:'Store room',scrap:'Scrap box',sellScrap:'Sell to scrap dealer',scrapSold:'Scrap sold',full:'Store room is full',
+askHoca:'Ask Ömer Hoca',hocaQ:'Ask Ömer Hoca',thanks:'Thanks, Hoca',more:'Tell me more',replay:'Watch the story again',
+skip:'Skip',next:'Next',begin:'Start',lvlLock:'Workshop level too low',optional:'Optional',
+introT:['On the shore of Lake Bafa, among the olive groves, a small village…','Ali looked at the village\'s broken gates and always thought the same thing: "What if I fixed these?"','One evening he found his courage and ordered his first machine from kaynaksarf.com.','The parcel arrived. The old store room under the house was cleared, a bench was built.','He called Ömer Hoca. "Ali, hold your electrode at the right angle first. The rest will follow."','First arc… first sparks. Ali Usta\'s story begins.']}};
+
+/* ---- Makineler (kaynaksarf.com) ---- g: grup, pr: prosesler, a: amper, v: voltaj, d: devrede kalma, w: kaynak kapasitesi mm (çok pasolu), c: kesim mm, s: hız */
+const MACH=[
+{id:'arc120',g:'M',n:'Zenweld ARC 120',b:'Zenweld',sh:'ARC 120',tl:6629,slug:'zenweld-arc-120-invertor-canta-kaynak-makinesi-120a-mma-lift-tig-vrd-igbt-2-94-kg-ip21s',pr:['mma'],a:120,v:220,d:'%25 @120A',w:6,s:1},
+{id:'arc200',g:'M',n:'Zenweld ARC 200',b:'Zenweld',sh:'ARC 200',tl:11847,slug:'zenweld-arc-200-invertor-canta-kaynak-makinesi-200-amper',pr:['mma'],a:200,v:220,d:'%25 @200A',w:10,s:1.05},
+{id:'monostick',g:'M',n:'Magmaweld MONOSTICK 200i',b:'Magmaweld',sh:'MONOSTICK',tl:18165,slug:'magmaweld-monostick-200i-invertor-canta-elektrod-kaynak-makinesi-200-amper',pr:['mma'],a:200,v:220,d:'%100 @145A',w:12,s:1.2},
+{id:'prostick',g:'M',n:'Magmaweld PROSTICK 200i',b:'Magmaweld',sh:'PROSTICK',tl:29979,slug:'magmaweld-prostick-200i-invertor-canta-elektrod-kaynak-makinesi-200-amper',pr:['mma'],a:200,v:220,d:'%35 @200A · %100 @145A',w:14,s:1.25},
+{id:'id400e',g:'M',n:'Magmaweld ID 400 E',b:'Magmaweld',sh:'ID 400 E',tl:67282,slug:'magmaweld-id-400-e-400-amper-elektrod-kaynak-makinesi',pr:['mma'],a:400,v:380,d:'%35 @400A',w:30,s:1.5},
+{id:'forcemig',g:'G',n:'Zenweld Force MIG 200',b:'Zenweld',sh:'FORCE MIG',tl:39439,slug:'zenweld-force-mig-200-gazli-gazsiz-200-amper-canta-gazalti-kaynak-makinesi',pr:['mig','mma'],a:200,v:220,d:'%20 @200A',w:8,s:1},
+{id:'bestermig',g:'G',n:'Lincoln Electric BESTERMIG 200-S',b:'Lincoln Electric',sh:'BESTERMIG',tl:40086,slug:'lincoln-electric-bestermig-200-s-gazli-gazsiz-200-amper-canta-gazalti-kaynak-makinesi-220v',pr:['mig','mma'],a:200,v:220,d:'%60 @82A · %100 @64A',w:8,s:1.05},
+{id:'megamig',g:'G',n:'Magmaweld MEGAMIG 200',b:'Magmaweld',sh:'MEGAMIG',tl:75538,slug:'magmaweld-megamig-200-amper-gazalti-kaynak-makinesi-mig-mag-lift-tig-mma-multi-proses-220v',pr:['mig','mma'],a:200,v:220,d:'%20 @200A',w:10,s:1.1},
+{id:'id350mk',g:'G',n:'Magmaweld ID 350 MK ECO',b:'Magmaweld',sh:'ID 350 MK',tl:105963,slug:'magmaweld-id-350-mk-eco-350-amper-gazalti-kaynak-makinesi-3-faz-380v-4-makarali-kompakt-ip23s',pr:['mig'],a:350,v:380,d:'%40 @350A',w:25,s:1.35},
+{id:'id500mw',g:'G',n:'Magmaweld ID 500 MW-5 PULSE SMART',b:'Magmaweld',sh:'ID 500 MW',tl:193178,slug:'magmaweld-id-500-mw5-pulse-smart-gazalti-kaynak-makinesi',pr:['mig','mma'],a:500,v:380,d:'%40 @500A',w:40,s:1.5},
+{id:'monotig',g:'T',n:'Magmaweld MONOTIG 200i',b:'Magmaweld',sh:'MONOTIG',tl:39018,slug:'magmaweld-monotig-200i-200-amper-argon-tig-kaynak-makinesi-hf-dc',pr:['tig','mma'],a:200,v:220,d:'%25 @200A',w:6,s:1},
+{id:'forcetig',g:'T',n:'Zenweld Force TIG 200 Pulse',b:'Zenweld',sh:'FORCE TIG',tl:39439,slug:'zenweld-force-tig-200-amper-argon-tig-kaynak-makinesi-pulse',pr:['tig'],a:200,v:220,d:'%20 @200A',w:6,s:1},
+{id:'monotigip',g:'T',n:'Magmaweld MONOTIG 200 IP',b:'Magmaweld',sh:'MONOTIG IP',tl:45152,slug:'magmaweld-monotig-200-ip-200-amper-tig-kaynak-makinesi-pulse-hf-dc',pr:['tig','mma'],a:200,v:220,d:'%25 @200A',w:6,s:1.1},
+{id:'id300t',g:'T',n:'Magmaweld ID 300 T DC PULSE',b:'Magmaweld',sh:'ID 300 T',tl:73598,slug:'magmaweld-id-300-t-dc-pulse-300-amper-argon-tig-kaynak-makinesi-380v-100-program',pr:['tig','mma'],a:300,v:380,d:'%30 @300A',w:12,s:1.3},
+{id:'micortig',g:'T',n:'Lorch MicorTIG 200 ControlPro',b:'Lorch',sh:'MicorTIG',tl:145911,slug:'lorch-micortig-200-controlpro-tig-kaynak-makinesi',pr:['tig','mma'],a:200,v:220,d:'%60 @160A · %100 @140A',w:6,s:1.25},
+{id:'ultimate',g:'A',n:'Zenweld Ultimate 205 AC/DC',b:'Zenweld',sh:'ULTIMATE',tl:92144,slug:'zenweld-ultimate-205-acdc-tig-argon-kaynak-makinesi',pr:['acdc','tig','mma'],a:200,v:220,d:'%25 @200A · %100 @100A',w:5,s:1},
+{id:'monotigac',g:'A',n:'Magmaweld MONOTIG 220 IP AC/DC',b:'Magmaweld',sh:'MONOTIG AC',tl:111347,slug:'magmaweld-monotig-220-ip-ac-dc-220-amper-tig-kaynak-makinesi-aluminyum-pulse-coldtig-100-program',pr:['acdc','tig','mma'],a:220,v:220,d:'%20 @220A',w:6,s:1.1},
+{id:'id350tw',g:'A',n:'Magmaweld ID 350 TW AC/DC',b:'Magmaweld',sh:'ID 350 TW',tl:231282,slug:'magmaweld-id-350-tw-ac-dc-350-amper-argon-tig-kaynak-makinesi-380v-aluminyum',pr:['acdc','tig','mma'],a:350,v:380,d:'%40 @350A',w:12,s:1.4},
+{id:'forcecut',g:'P',n:'Zenweld Force Cut 45',b:'Zenweld',sh:'FORCE CUT',tl:39439,slug:'zenweld-force-cut-45-plazma-kesme-makinesi-45-amper-220v-elle-kesim',pr:['cut'],a:45,v:220,d:'%20 @45A',c:12,s:1},
+{id:'minicut',g:'P',n:'Magmaweld MINICUT',b:'Magmaweld',sh:'MINICUT',tl:71597,slug:'magmaweld-minicut-plazma-kesim-makinasi-elle-kesim',pr:['cut'],a:30,v:220,d:'30A',c:8,s:1.05},
+{id:'multicut',g:'P',n:'Zenweld MultiCUT 60 S',b:'Zenweld',sh:'MULTICUT',tl:80073,slug:'zenweld-multicut-60-s-plazma-kesme-makinesi-60-amper-380v',pr:['cut'],a:60,v:380,d:'%60 @60A',c:18,s:1.25},
+{id:'monocut',g:'P',n:'Magmaweld MONOCUT 45i',b:'Magmaweld',sh:'MONOCUT',tl:114527,slug:'magmaweld-monocut-45i-plazma-kesme-makinesi-elle-kesim',pr:['cut'],a:45,v:220,d:'45A',c:16,s:1.15},
+{id:'id65p',g:'P',n:'Magmaweld ID 65 P',b:'Magmaweld',sh:'ID 65 P',tl:123195,slug:'magmaweld-id-65-p-plazma-kesme-makinesi-65-amper-380-volt-elle-kesim',pr:['cut'],a:65,v:380,d:'%50 @65A',c:21,s:1.3},
+{id:'ls15',g:'L',n:'Jasic LS-15000F 3-in-1 Lazer',b:'Jasic',sh:'LS-15000F',tl:488750,slug:'jasic-ls-15000f-1500w-3in1-lazer-kaynak-makinesi',pr:['las'],a:1500,v:220,d:'1500 W',w:5,c:3,s:2},
+{id:'ls20f',g:'L',n:'Jasic LS-20000F 3-in-1 Lazer',b:'Jasic',sh:'LS-20000F',tl:531250,slug:'jasic-ls-20000f-2000w-3in1-lazer-kaynak-makinesi',pr:['las'],a:2000,v:220,d:'2000 W',w:6,c:5,s:2.2},
+{id:'ls20d',g:'L',n:'Jasic LS-20000D Çift Tel Lazer',b:'Jasic',sh:'LS-20000D',tl:573750,slug:'jasic-ls-20000d-cift-tel-surme-3in1-lazer-kaynak-makinesi',pr:['las'],a:2000,v:380,d:'2000 W',w:6,c:5,s:2.5}];
+const GROUPS=['M','G','T','A','P','L'];
+const GCOL={M:'#1f5fae',G:'#d0452f',T:'#2f8f5b',A:'#e0a020',P:'#7a5cc0',L:'#26313d',E:'#5b6b78'};
+
+/* ---- Ekipman (kaynaksarf.com) ---- opt: isteğe bağlı bonus */
+const EQ=[
+{id:'tas1',n:'Magmaweld MGB 750 Avuç Taşlama 115 mm',tl:2574,slug:'magmaweld-mgb-750-avuc-taslama-makinesi-profesyonel-750-w-115-mm-spiral-ispiral',v:220,tr:'Temel taşlama; her işte lazım.',en:'Basic grinder; needed on every job.'},
+{id:'gon',n:'Magmaweld Magmafix AX-22 Mıknatıslı Gönye',tl:372,slug:'magmaweld-magmafix-ax-22-miknatisli-manyetik-kaynak-gonyesi-22-kg-5-acili',v:0,tr:'Ölçülü imalat ve konstrüksiyon işleri.',en:'Accurate fabrication and structural work.'},
+{id:'kum',n:'Magmaweld Kaynakçı Kumpası',tl:2661,slug:'magmaweld-kaynakci-kumpasi-paslanmaz-kaynak-kumpasi',v:0,tr:'Kaynak ölçü kontrolü; konstrüksiyon işleri.',en:'Weld size inspection; structural work.'},
+{id:'co2h',n:'Magmaweld CO₂ Isıtıcı 220V',tl:2832,slug:'magmaweld-co2-karbondioksit-isitici-220v-230v-75w',v:0,tr:'Uzun gazaltı işlerinde regülatör donmasın.',en:'Stops the regulator freezing on long MIG jobs.'},
+{id:'bileme',n:'Dremel 3000 Tungsten Bileme Seti',tl:6250,slug:'tungsten-elektrot-bileme-makinesi-ve-seti-6-cap-uyumlu-8-aci-secenekli-12v-bataryali-500030000-dev-dk',v:0,opt:1,tr:'İsteğe bağlı: TIG işleri %10 hızlı.',en:'Optional: TIG jobs 10% faster.'},
+{id:'tas2',n:'Magmaweld MGT 2600 Taşlama 180 mm',tl:8659,slug:'magmaweld-mgt-2600-taslama-makinesi-profesyonel-2600-w-180-mm-ispiral-spiral',v:220,tr:'Kalın sacta kaynak ağzı açma (10 mm üzeri).',en:'Bevelling thick plate (over 10 mm).'},
+{id:'firin1',n:'Magmaweld MKF 1YE Kurutma Fırını 5 kg',tl:23072,slug:'magmaweld-elektrod-kurutma-firini-mkf-1ye-yuvarlak-tip',v:220,tr:'Bazik elektrotla taşıyıcı işler için şart.',en:'Required for load-bearing work with basic electrodes.'},
+{id:'pre',n:'Propan ön ısıtma brülörü',tl:4500,v:0,tr:'20 mm üzeri kalın çelikte ön ısıtma. (Sitede satılmıyor)',en:'Preheating steel over 20 mm. (Not sold on the site)'},
+{id:'firin4',n:'Magmaweld MKF 4YE Kurutma Fırını 20 kg',tl:52719,slug:'magmaweld-elektrod-kurutma-firini-mkf-4ye-yuvarlak-tip',v:220,tr:'Büyük projelerde bol bazik elektrot için.',en:'For large amounts of basic electrodes on big projects.'},
+{id:'root',n:'Rootweld Rootclean Kaynak Temizleme',tl:52518,slug:'rootweld-rootclean-kaynak-temizleme-ve-markalama-makinesi',v:220,tr:'Gıda paslanmazında kaynak sonrası temizlik.',en:'Post-weld cleaning for food-grade stainless.'},
+{id:'duman1',n:'Magmaweld DFS MP Duman Emme 220V',tl:64605,slug:'magmaweld-mobil-dfs-mp-tek-kol-2-metre-kaynak-dumani-emme-sistemi',v:220,tr:'Kapalı alanda seri üretim için.',en:'For series production indoors.'},
+{id:'duman2',n:'Magmaweld DFS 1M Duman Emme 380V',tl:113197,slug:'magmaweld-mobil-dfs-1m-tek-kol-kaynak-dumani-emme-sistemi',v:380,tr:'Fabrika ölçeğinde duman emme.',en:'Fume extraction at factory scale.'}];
+const MI={};MACH.forEach(m=>{m.usd=Math.round(usd(m.tl));MI[m.id]=m});EQ.forEach(e=>{e.usd=Math.round(usd(e.tl));e.g='E';MI[e.id]=e});
+
+/* ---- Sarf ve malzeme ---- q: paket içeriği, u: birim; ham malzeme metre / m² */
+const ITEMS={
+el25:{g:'C',tr:'Magmaweld ESR 11 Rutil 2,5 mm (100 adet)',en:'Magmaweld ESR 11 rutile 2.5 mm (100 pcs)',tl:600,q:100,u:['adet','pcs'],slug:'magmaweld-esr-11-rutil-selulozik-elektrod-2-50x350-mm',c:'#c9853a'},
+el32:{g:'C',tr:'Magmaweld ESR 11 Rutil 3,25 mm (90 adet)',en:'Magmaweld ESR 11 rutile 3.25 mm (90 pcs)',tl:707,q:90,u:['adet','pcs'],slug:'magmaweld-esr-11-rutil-selulozik-elektrod-3-25x350-mm',c:'#b8732a'},
+bz32:{g:'C',tr:'Magmaweld ESB 48 Bazik E7018 3,25 mm (70 adet)',en:'Magmaweld ESB 48 basic E7018 3.25 mm (70 pcs)',tl:695,q:70,u:['adet','pcs'],slug:'magmaweld-esb-48-bazik-ortulu-elektrod-e7018-3-25-350-mm-70-adet',c:'#2f6e8a'},
+bz40:{g:'C',tr:'Magmaweld ESB 48 Bazik E7018 4,0 mm (90 adet)',en:'Magmaweld ESB 48 basic E7018 4.0 mm (90 pcs)',tl:1049,q:90,u:['adet','pcs'],slug:'magmaweld-esb-48-bazik-ortulu-elektrod-e7018-4-00-350-mm-90-adet',c:'#245a72'},
+eni:{g:'C',tr:'Magmaweld ENI 402 Nikel Döküm Elektrodu 3,25 mm (20 adet)',en:'Magmaweld ENI 402 nickel cast-iron electrode 3.25 mm (20 pcs)',tl:3077,q:20,u:['adet','pcs'],slug:'magmaweld-eni-402-ni-saf-nikel-dokum-kaynak-elektrodu',c:'#8a8f55'},
+sse:{g:'C',tr:'Magmaweld EI 308L Paslanmaz Elektrot 2,5 mm (1,75 kg)',en:'Magmaweld EI 308L stainless electrode 2.5 mm (1.75 kg)',tl:1757,q:90,u:['adet','pcs'],slug:'magmaweld-ei-308l-paslanmaz-krom-kaynak-elektrodu-e308l-16-250x300mm',c:'#8aa0b0'},
+mg08:{g:'C',tr:'Magmaweld MG 2 Gazaltı Teli 0,8 mm (5 kg)',en:'Magmaweld MG 2 MIG wire 0.8 mm (5 kg)',tl:930,q:5,u:['kg','kg'],slug:'magmaweld-mg-2-gazalti-kaynak-teli-5-kg-makara-080-mm',c:'#a0703a'},
+mg12:{g:'C',tr:'Magmaweld MG 2 Gazaltı Teli 1,2 mm (5 kg)',en:'Magmaweld MG 2 MIG wire 1.2 mm (5 kg)',tl:862,q:5,u:['kg','kg'],slug:'magmaweld-mg-2-gazalti-kaynak-teli-5-kg-makara-120-mm',c:'#7a4f25'},
+mg08x:{g:'C',tr:'Magmaweld MG 2 Gazaltı Teli 0,8 mm (15 kg)',en:'Magmaweld MG 2 MIG wire 0.8 mm (15 kg)',tl:2148,q:15,u:['kg','kg'],slug:'magmaweld-mg-2-gazalti-kaynak-teli-15-kg-makara-080mm',c:'#a0703a'},
+mg10x:{g:'C',tr:'Magmaweld MG 2 Gazaltı Teli 1,0 mm (15 kg)',en:'Magmaweld MG 2 MIG wire 1.0 mm (15 kg)',tl:2038,q:15,u:['kg','kg'],slug:'magmaweld-mg-2-gazalti-kaynak-teli-15-kg-makara-100-mm',c:'#8a5d2b'},
+mg12x:{g:'C',tr:'Magmaweld MG 2 Gazaltı Teli 1,2 mm (15 kg)',en:'Magmaweld MG 2 MIG wire 1.2 mm (15 kg)',tl:1983,q:15,u:['kg','kg'],slug:'magmaweld-mg-2-gazalti-kaynak-teli-15-kg-makara-120-mm',c:'#7a4f25'},
+mg10:{g:'C',tr:'Magmaweld MG 2 Gazaltı Teli 1,0 mm (5 kg)',en:'Magmaweld MG 2 MIG wire 1.0 mm (5 kg)',tl:892,q:5,u:['kg','kg'],slug:'magmaweld-mg-2-gazalti-kaynak-teli-5-kg-makara-100-mm',c:'#8a5d2b'},
+ti308:{g:'C',tr:'TW Tiginox 308L Paslanmaz TIG Teli 2,0 mm (5 kg)',en:'TW Tiginox 308L stainless TIG rod 2.0 mm (5 kg)',tl:2042,q:5,u:['kg','kg'],slug:'tw-tiginox-308l-tig-paslanmaz-krom-kaynak-teli-2-00-mm',c:'#9fb3c2'},
+al43:{g:'C',tr:'Magmaweld TAL 4043 Alüminyum TIG Teli 2,4 mm (2 kg)',en:'Magmaweld TAL 4043 aluminium TIG rod 2.4 mm (2 kg)',tl:2165,q:2,u:['kg','kg'],slug:'magmaweld-tal-4043-aluminyum-tig-kaynak-teli-er4043-alsi5-240x1000mm',c:'#c5ccd3'},
+wred:{g:'C',tr:'Magmaweld Tungsten Kırmızı WT-20 2,4 mm (DC)',en:'Magmaweld tungsten red WT-20 2.4 mm (DC)',tl:449,q:1,u:['adet','pcs'],slug:'magmaweld-tungsten-elektrod-kirmizi-wt-20-toryumlu-tig-elektrodu',c:'#d0452f'},
+wgrn:{g:'C',tr:'Magmaweld Tungsten Yeşil WP 2,4 mm (AC)',en:'Magmaweld tungsten green WP 2.4 mm (AC)',tl:475,q:1,u:['adet','pcs'],slug:'magmaweld-tungsten-elektrod-yesil-wp-saf-tungsten-tig-elektrodu',c:'#2f8f5b'},
+pte:{g:'C',tr:'PT-31 Plazma Torç Elektrodu',en:'PT-31 plasma torch electrode',tl:224,q:1,u:['adet','pcs'],slug:'pt-31-plazma-kesme-torcu-elektrodu',c:'#7a5cc0'},
+ptm:{g:'C',tr:'PT-31 Plazma Torç Memesi',en:'PT-31 plasma torch tip',tl:224,q:1,u:['adet','pcs'],slug:'pt-31-plazma-kesme-torcu-memesi',c:'#9a7cd8'},
+dsc:{g:'C',tr:'Magmaweld Magmacut Kesme Taşı 115 mm (25 adet)',en:'Magmaweld Magmacut cutting disc 115 mm (25 pcs)',tl:763,q:25,u:['adet','pcs'],slug:'magmaweld-magmacut-kesme-tasi-t41-duz-spiral-tasi',c:'#555c63'},
+gas:{g:'R',tr:'CO₂ / karışım gaz dolumu',en:'CO₂ / mixed gas refill',tl:900,q:1,u:['tüp','cyl'],c:'#3f7f4f'},
+arg:{g:'R',tr:'Argon gaz dolumu',en:'Argon refill',tl:1400,q:1,u:['tüp','cyl'],c:'#3a6fb0'},
+pr:{g:'R',tr:'Kutu profil 40×40×2 (6 m boy)',en:'Box section 40×40×2 (6 m bar)',tl:700,q:6,u:['m','m'],c:'#6b7178',raw:'fe',kg:2.3},
+sh:{g:'R',tr:'Siyah sac 3 mm (1×2 m levha)',en:'Black steel sheet 3 mm (1×2 m)',tl:2400,q:2,u:['m²','m²'],c:'#4a4f55',raw:'fe',kg:23.6},
+ss:{g:'R',tr:'Paslanmaz 304 boru (6 m boy)',en:'Stainless 304 tube (6 m bar)',tl:2800,q:6,u:['m','m'],c:'#aab4bd',raw:'ss',kg:2},
+al:{g:'R',tr:'Alüminyum profil (6 m boy)',en:'Aluminium profile (6 m bar)',tl:2000,q:6,u:['m','m'],c:'#c5ccd3',raw:'al',kg:.8}};
+for(const k in ITEMS)ITEMS[k].usd=usd(ITEMS[k].tl);
+const SCRAP={fe:.2,ss:1,al:1.2};
+const CAP={pr:36,sh:6,ss:24,al:24};
+
+const LVL=[
+{tr:'Ev altı atölye',en:'Basement workshop',p:0,rep:0,slots:1,rent:0,v:220,las:0,wall:'#8b7d6e',d:1},
+{tr:'Mahalle dükkânı',en:'Corner shop',p:2500,rep:8,slots:2,rent:15,v:380,las:0,wall:'#9aa9ae',d:2},
+{tr:'Sanayi atölyesi',en:'Industrial unit',p:9000,rep:25,slots:3,rent:40,v:380,las:1,wall:'#8c99a1',d:4},
+{tr:'Kaynak fabrikası',en:'Welding factory',p:35000,rep:50,slots:5,rent:120,v:380,las:1,wall:'#75858f',d:8},
+{tr:'Çelik konstrüksiyon firması',en:'Steel construction company',p:120000,rep:90,slots:7,rent:300,v:380,las:1,wall:'#6a7a86',d:16},
+{tr:'Proje yüklenicisi',en:'Major project contractor',p:400000,rep:150,slots:10,rent:800,v:380,las:1,wall:'#5c6e7c',d:32}];
+
+/* ---- İşler ---- p: st çelik, ss paslanmaz, al alüminyum, cut kesim, stc çelik+kesim, ci döküm. t: kalınlık, ct: kesim kalınlığı, kg: kaynak metali, prep: hazırlık saati, cutH: kesim saati, al: izinli prosesler, pay $, m: malzeme (m / m²), b: bazik, eq: zorunlu ekipman, lv: atölye seviyesi, crew: tezgâh, av: avans oranı, hq: ilgili Ömer Hoca sorusu */
+const JOBS=[
+{k:'gate',tr:'Bahçe kapısı tamiri',en:'Garden gate repair',p:'st',t:3,kg:.3,prep:2,pay:38,rep:0,m:{pr:2.5}},
+{k:'legs',tr:'Sehpa ayağı',en:'Coffee table legs',p:'st',t:2,kg:.2,prep:2,pay:42,rep:0,m:{pr:3}},
+{k:'fer',tr:'Ferforje balkon parmaklığı',en:'Wrought-iron balcony rail',p:'st',t:2,kg:.4,prep:4,pay:90,rep:1,m:{pr:7}},
+{k:'bbq',tr:'Mangal yapımı',en:'BBQ grill build',p:'st',t:3,kg:.5,prep:3,pay:95,rep:0,m:{sh:1,pr:2}},
+{k:'box',tr:'İnce sac elektrik panosu (1,5 mm)',en:'Thin-sheet electrical cabinet (1.5 mm)',p:'st',t:1.5,kg:.3,prep:4,pay:120,rep:2,m:{sh:1.5}},
+{k:'win',tr:'Pencere demiri',en:'Window bars',p:'st',t:2,kg:.5,prep:4,pay:85,rep:2,m:{pr:8}},
+{k:'trl',tr:'Römork şasi tamiri',en:'Trailer chassis repair',p:'st',t:5,kg:1.5,prep:3,pay:120,rep:3,m:{pr:6}},
+{k:'ci',tr:'Traktör döküm göbek çatlağı',en:'Cracked cast-iron tractor hub',p:'ci',t:5,kg:.3,prep:2,pay:170,rep:3,m:{},hq:'dokum'},
+{k:'rail',tr:'Merdiven korkuluğu',en:'Stair railing',p:'st',t:3,kg:1,prep:6,pay:150,rep:5,m:{pr:14}},
+{k:'bkt',tr:'Kepçe ağzı tamiri (12 mm)',en:'Loader bucket repair (12 mm)',p:'st',t:12,kg:4,prep:4,pay:260,rep:8,m:{sh:2},b:1,eq:['firin1','tas2']},
+{k:'stair',tr:'Çelik merdiven',en:'Steel staircase',p:'st',t:6,kg:3,prep:8,pay:360,rep:12,m:{pr:18,sh:2},b:1,eq:['firin1','gon']},
+{k:'ssf',tr:'Paslanmaz tezgâh ayağı',en:'Stainless counter frame',p:'ss',t:2,kg:.2,prep:4,pay:170,rep:3,m:{ss:8}},
+{k:'ssr',tr:'Paslanmaz balkon korkuluğu',en:'Stainless balcony railing',p:'ss',t:2,kg:.6,prep:7,pay:330,rep:8,m:{ss:20}},
+{k:'tank',tr:'Paslanmaz süt tankı tamiri',en:'Stainless milk tank repair',p:'ss',t:4,kg:.8,prep:8,pay:650,rep:20,m:{ss:12},eq:['root'],al:['tig']},
+{k:'ssp',tr:'Paslanmaz mutfak tezgâhı seri üretim',en:'Stainless kitchen counter batch',p:'ss',t:1.5,kg:3,prep:12,pay:1600,rep:30,m:{ss:30},eq:['root','duman1'],lv:2,al:['tig','las']},
+{k:'boat',tr:'Alüminyum tekne tamiri',en:'Aluminium boat repair',p:'al',t:4,kg:.6,prep:4,pay:430,rep:10,m:{al:6}},
+{k:'alr',tr:'Alüminyum korkuluk',en:'Aluminium railing',p:'al',t:3,kg:1,prep:8,pay:580,rep:16,m:{al:20}},
+{k:'alt',tr:'Alüminyum kamyon kasası (6 mm)',en:'Aluminium truck body (6 mm)',p:'al',t:6,kg:2.5,prep:10,pay:950,rep:28,m:{al:30}},
+{k:'cut',tr:'Sac kesim siparişi (6 mm)',en:'Sheet cutting order (6 mm)',p:'cut',t:6,cutH:3,prep:.5,pay:110,rep:4,m:{sh:3}},
+{k:'sign',tr:'Metal tabela kesimi',en:'Metal sign cutting',p:'cut',t:3,cutH:4,prep:.5,pay:140,rep:6,m:{sh:1.5}},
+{k:'flg',tr:'Kalın flanş kesimi (18 mm)',en:'Thick flange cutting (18 mm)',p:'cut',t:18,cutH:4,prep:.5,pay:280,rep:14,m:{sh:3}},
+{k:'carp',tr:'Çelik otopark sundurması',en:'Steel carport',p:'stc',t:4,kg:6,prep:12,cutH:2,pay:720,rep:14,m:{pr:30,sh:4},eq:['gon','kum']},
+{k:'hall',tr:'Çelik hangar iskeleti (10 mm)',en:'Steel hangar frame (10 mm)',p:'stc',t:10,kg:25,prep:20,cutH:4,pay:2400,rep:32,m:{pr:80,sh:12},b:1,eq:['firin1','gon','kum','tas2'],lv:1,crew:2},
+{k:'shelf',tr:'Endüstriyel raf seri üretimi',en:'Industrial racking batch',p:'st',t:3,kg:15,prep:30,pay:4300,rep:45,m:{pr:120},eq:['duman1','gon'],lv:3,crew:2},
+{k:'beam',tr:'Kalın kaynaklı kiriş (22 mm)',en:'Heavy welded girder (22 mm)',p:'st',t:22,kg:30,prep:12,pay:6800,rep:55,m:{sh:8},b:1,eq:['pre','firin1','tas2','kum'],lv:3,crew:2},
+{k:'bridge',tr:'Yaya üst geçidi',en:'Pedestrian footbridge',p:'stc',t:16,ct:16,kg:250,prep:60,cutH:20,pay:21000,rep:85,m:{pr:200,sh:40},b:1,eq:['firin4','tas2','gon','kum','co2h'],lv:4,crew:3,av:.3},
+{k:'stad',tr:'Stadyum çatı makasları',en:'Stadium roof trusses',p:'stc',t:22,ct:20,kg:600,prep:120,cutH:40,pay:66000,rep:120,m:{pr:400,sh:100},b:1,eq:['firin4','pre','tas2','gon','kum','co2h'],lv:5,crew:5,av:.3},
+{k:'airport',tr:'Havalimanı terminali çelik çatısı',en:'Airport terminal steel roof',p:'stc',t:25,ct:20,kg:2000,prep:250,cutH:80,pay:195000,rep:160,m:{pr:900,sh:250},b:1,eq:['firin4','pre','tas2','gon','kum','co2h','duman2'],lv:5,crew:8,av:.3}];
+
+/* ---- Ömer Hoca (TASLAK — Ömer Damar'ın onayına sunulacak) ---- */
+const HOCA=[
+{id:'aci',lk:null,tr:['Elektrot açısı ve ark boyu nasıl olmalı?','Ali\'m, elektrodu kaynak yönüne doğru 70–80° eğik tut. Ark boyu yaklaşık elektrot çapı kadar olsun; çok uzarsa sıçrantı ve gözenek artar. 2,5 mm rutil elektrot için 70–90 A iyi bir başlangıç. Önce hurda parçada dene, sesi dinle: düzgün bir cızırtı iyidir.'],en:['What electrode angle and arc length?','Ali, tilt the electrode 70–80° towards the direction of travel. Keep the arc about as long as the electrode diameter; longer arcs bring spatter and porosity. For a 2.5 mm rutile electrode, 70–90 A is a good start. Practise on scrap and listen: a steady crackle is good.']},
+{id:'bazik',lk:'firin1',tr:['Rutil ile bazik elektrot farkı ne?','Rutil (ESR 11 gibi) kolay tutuşur, cürufu kolay kalkar, ince ve orta işlerde rahattır. Bazik (ESB 48, E7018) daha tok ve çatlağa dayanıklı kaynak verir; taşıyıcı ve kalın işlerde o kullanılır. Ama bazik elektrot nem çeker: nemli elektrot hidrojen çatlağı riskini artırır. Paketi açınca kurutma fırınında tut, nem kapmışsa üreticinin önerdiği sıcaklıkta yeniden kurut.'],en:['Rutile vs basic electrodes?','Rutile (like ESR 11) strikes easily and the slag comes off easily; great for thin and medium work. Basic (ESB 48, E7018) gives a tougher, crack-resistant weld; use it for load-bearing and thick work. But basic electrodes absorb moisture, which raises the risk of hydrogen cracking. Keep opened packs in a drying oven and re-bake damp ones as the maker recommends.']},
+{id:'dokum',lk:'eni',tr:['Döküm kaynağı nasıl yapılır?','Döküm gevrektir, karbonu yüksektir, ısınıp soğurken çatlamayı sever. En yaygın yol "soğuk kaynak": nikel elektrotla (ENI 402 gibi) 2–3 cm\'lik kısa dikişler çek, her dikişten sonra parça elle tutulacak sıcaklığa insin. Dikiş sıcakken çekiçle hafifçe döv, gerilimi alırsın. Çatlağın iki ucuna küçük bir delik aç ki çatlak ilerlemesin, ağzı da V açarak temizle.'],en:['How do you weld cast iron?','Cast iron is brittle and high in carbon, and it likes to crack as it heats and cools. The usual way is "cold welding": with a nickel electrode (like ENI 402) lay short 2–3 cm runs and let the part cool until you can touch it after each one. Peen each run lightly while hot to relieve stress. Drill a small hole at each end of the crack so it stops spreading, and grind a clean V groove.']},
+{id:'tel',lk:'mg08',tr:['Gazaltında tel çapı nasıl seçilir?','İnce sacta (yaklaşık 3 mm\'ye kadar) 0,8 mm tel, orta ve kalın işlerde 1,0 mm, yüksek akımlı kalın işlerde 1,2 mm kullanılır. Makaradaki oluk tel çapına uymalı, kontak meme de aynı çapta olmalı. Gaz olarak CO₂ ya da argon/CO₂ karışımı; karışım daha az sıçrantı ve daha düzgün dikiş verir.'],en:['How do you choose MIG wire size?','Use 0.8 mm wire on thin sheet (up to about 3 mm), 1.0 mm on medium and thick work, 1.2 mm on thick high-current work. The drive roll groove and the contact tip must match the wire size. Shield with CO₂ or an argon/CO₂ mix; the mix gives less spatter and a neater bead.']},
+{id:'ss',lk:'ti308',tr:['Paslanmazı neden TIG ile kaynatırız?','TIG ısıyı az ve kontrollü verir, dikiş temiz ve düzgün olur; ince paslanmazda çarpılma ve renk değişimi azalır. 304 paslanmaz için 308L tel kullanılır. Paslanmaz için ayrı fırça ve taş kullan; karbon çelik bulaşırsa sonradan pas lekesi çıkar. Gıda işlerinde kaynak sonrası yanık rengini temizlemek şart.'],en:['Why weld stainless with TIG?','TIG puts in little, controlled heat, so the weld is clean and neat and thin stainless warps and discolours less. Use 308L filler for 304 stainless. Keep separate brushes and discs for stainless; carbon steel contamination shows up later as rust spots. On food-grade work, cleaning the heat tint after welding is a must.']},
+{id:'al',lk:'wgrn',tr:['Alüminyumda neden AC akım?','Alüminyumun üstünde çok sert bir oksit tabakası var ve metalden daha yüksek sıcaklıkta erir. AC akımın bir yarısı bu oksidi kırar, diğer yarısı nüfuziyet sağlar. Saf (yeşil) ya da uygun katkılı tungsten, 4043 ya da 5356 tel kullanılır. Kaynaktan hemen önce yüzeyi paslanmaz fırçayla temizle.'],en:['Why AC for aluminium?','Aluminium has a very hard oxide skin that melts far hotter than the metal itself. One half of the AC cycle breaks up the oxide, the other half gives penetration. Use pure (green) or a suitable doped tungsten with 4043 or 5356 filler. Brush the surface with a stainless brush just before welding.']},
+{id:'duty',lk:null,tr:['Devrede kalma oranı (%) ne demek?','10 dakikalık bir sürede makinenin o akımda kesintisiz çalışabildiği süredir. "%60 @ 200 A" demek, 200 amperde 6 dakika çalışır, 4 dakika soğumak için dinlenir. Oran yüksekse makine daha az durur. Oyunda da yüksek oranlı makine işi daha hızlı bitirir.'],en:['What does duty cycle (%) mean?','It is how long, out of 10 minutes, the machine can run at that current without stopping. "60% @ 200 A" means 6 minutes of welding at 200 A, then 4 minutes to cool down. A higher figure means fewer stops. In the game, higher-duty machines finish jobs faster.']},
+{id:'tung',lk:'wred',tr:['Tungsten rengi neyi anlatır?','Renk, tungstenin içindeki katkıyı gösterir. Kırmızı (WT-20, toryumlu) DC ile çelik ve paslanmazda yaygın. Yeşil (WP, saf) AC ile alüminyumda kullanılır. Gök mavi (lantanyumlu) hem AC hem DC\'de iş görür. Toryumlu tungsteni bilerken çıkan tozu solumamaya dikkat et; bileme setiyle düzgün ve boyuna bilenmiş uç arkı sabit tutar.'],en:['What does the tungsten colour mean?','The colour shows the additive in the tungsten. Red (WT-20, thoriated) is common on DC for steel and stainless. Green (WP, pure) is used on AC for aluminium. Sky blue (lanthanated) works on both AC and DC. Avoid breathing the dust when grinding thoriated tungsten; a lengthwise-ground tip keeps the arc steady.']},
+{id:'plz',lk:'pte',tr:['Plazma kesimde neye dikkat edilir?','Hava temiz, kuru ve yağsız olmalı; nemli hava elektrodu çabuk yer. Kesilecek kalınlığa uygun akım ve meme seç, torcu saca dik ve sabit mesafede tut. Meme ve elektrot aşınınca kesim eğrileşir ve çapak artar; ikisini birlikte değiştirmek en doğrusu.'],en:['What matters in plasma cutting?','The air must be clean, dry and oil-free; wet air eats electrodes. Match current and tip to the thickness, and hold the torch square at a steady stand-off. When the tip and electrode wear, the cut bevels and dross builds up; replace them together.']}];
+const HI={};HOCA.forEach(h=>HI[h.id]=h);
+
+/* ---- Durum ---- */
+const KEY='weldboss_v4';
+const fresh=()=>({money:250,rep:0,day:1,hour:8,phase:'intro',lvl:0,own:{arc120:1,tas1:1},inv:{el25:40,pr:12,dsc:10},scrap:{fe:0,ss:0,al:0},board:[],active:[],speed:1,lang:'tr',seq:1,done:0,earned:0,mf:'all',tips:{},tipQ:[],camp:null,ts:Date.now(),dDone:0,dEarn:0,missed:0});
+let S=fresh();
+try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(fresh(),JSON.parse(r))}catch(e){}
+const save=()=>{S.ts=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const t=k=>L[S.lang][k]??k;
+const nm=o=>o[S.lang]||o.n;
+const $=id=>document.getElementById(id);
+const loc=()=>S.lang==='tr'?'tr-TR':'en-US';
+const fmt=n=>{const v=Math.round(n),a=Math.abs(v).toLocaleString(loc());return (v<0?'−':'')+'$'+a};
+const num=n=>(Math.round(n*10)/10).toLocaleString(loc());
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let tab='jobs';
+
+/* ---- Kurallar (SISTEM.md) ----
+ Kaynak süresi = kg ÷ (yığma × ark açık oranı); ark oranı = min(operatör oranı, makinenin o akımdaki devrede kalma oranı)
+ Devrede kalma(I) = katalog oranı × (katalog akımı ÷ I)², en fazla %100. Hazırlık süresi ekipmanla kısalır. */
+const owned=()=>MACH.filter(m=>S.own[m.id]);
+const used=()=>S.active.reduce((s,a)=>s+(a.crew||1),0);
+const cap=k=>CAP[k]?CAP[k]*LVL[S.lvl].d:Infinity;
+function priceOf(k){const it=ITEMS[k];return it.usd*(S.camp&&S.camp.k===k?1-S.camp.d:1)}
+const OPF={mma:.30,sse:.30,eni:.15,mig:.45,tig:.35,acdc:.35,las:.5};
+const RATED={arc120:[120,25],arc200:[200,25],monostick:[145,100],prostick:[145,100],id400e:[400,35],forcemig:[200,20],bestermig:[82,60],megamig:[200,20],id350mk:[350,40],id500mw:[500,40],monotig:[200,25],forcetig:[200,20],monotigip:[200,25],id300t:[300,30],micortig:[160,60],ultimate:[100,100],monotigac:[220,20],id350tw:[350,40]};
+const SPOOL={forcemig:5,bestermig:5,megamig:5,id350mk:15,id500mw:15};
+const PULSE={id500mw:1};
+const PROC={mma:'mma',sse:'mma',eni:'mma',mig:'mig',tig:'tig',acdc:'acdc',las:'las'};
+const dutyAt=(m,I)=>{const r=RATED[m.id];return r?Math.min(1,r[1]/100*(r[0]/I)**2):1};
+function allowed(j){if(j.al)return j.al;
+  if(j.p==='st'||j.p==='stc')return j.t<=1.5?['mig','tig','las']:['mma','mig','las'];
+  return {ss:['tig','sse','las'],al:['acdc','las'],ci:['eni'],cut:[]}[j.p]}
+const supports=(m,mt)=>m.pr.includes(PROC[mt]);
+// sarf ve parametre seçimi
+function setup(mt,m,j){
+  if(mt==='mma'){if(j.t>8)return m.a>=160?{c:'bz40',I:160,dep:1.8,ew:.06,lb:'ESB 48 Ø4,0'}:{c:'bz32',I:120,dep:1.3,ew:.04,lb:'ESB 48 Ø3,25'};
+    if(j.b)return{c:'bz32',I:120,dep:1.3,ew:.04,lb:'ESB 48 Ø3,25'};
+    return j.t<=3?{c:'el25',I:85,dep:.9,ew:.022,lb:'ESR 11 Ø2,5'}:{c:'el32',I:120,dep:1.3,ew:.038,lb:'ESR 11 Ø3,25'}}
+  if(mt==='sse')return{c:'sse',I:85,dep:.8,ew:.019,lb:'EI 308L Ø2,5'};
+  if(mt==='eni')return{c:'eni',I:100,dep:1,ew:.04,lb:'ENI 402 Ø3,25'};
+  if(mt==='mig'){const x=SPOOL[m.id]===15?'x':'';
+    if(j.t<=3)return{c:'mg08'+x,I:130,dep:2,lb:'MG 2 Ø0,8'};
+    if(m.a>=300&&j.t>6)return PULSE[m.id]?{c:'mg12'+x,I:350,dep:6.5,lb:'MG 2 Ø1,2 pulse'}:{c:'mg12'+x,I:280,dep:5,lb:'MG 2 Ø1,2'};
+    return{c:'mg10'+x,I:180,dep:3,lb:'MG 2 Ø1,0'}}
+  if(mt==='tig')return{c:'ti308',I:150,dep:.6*(S.own.bileme?1.1:1),lb:'308L Ø2,0'};
+  if(mt==='acdc')return{c:'al43',I:150,dep:.5*(S.own.bileme?1.1:1),lb:'4043 Ø2,4'};
+  if(mt==='las')return{c:j.p==='ss'?'ti308':j.p==='al'?'al43':'mg08',I:0,dep:2,lb:'Laser'}}
+function prepOf(j){let f=1;const bon=[];
+  if(S.own.gon&&['st','stc','ss','al'].includes(j.p)){f-=.15;bon.push('gon')}
+  if(S.own.tas2&&j.t>=6){f-=.10;bon.push('tas2')}
+  if(owned().some(m=>m.g==='P')&&(j.p==='st'||j.p==='stc')){f-=.20;bon.push('plz')}
+  if(S.own.kum&&j.p!=='cut'){f-=.05;bon.push('kum')}
+  return{h:j.prep*f,bon}}
+function calc(j,mt,m,cm){
+  const n={},ad=(k,v)=>{if(v>0)n[k]=(n[k]||0)+v};
+  for(const k in j.m)ad(k,j.m[k]*1.05);
+  const pr=prepOf(j);ad('dsc',pr.h);
+  let weldH=0,spoolH=0,cutH=0,su=null,q=1;
+  if(mt){su=setup(mt,m,j);const eff=mt==='las'?OPF.las:Math.min(OPF[mt],dutyAt(m,su.I));const arcH=j.kg/su.dep;weldH=j.kg/(su.dep*eff);
+    if(su.ew)ad(su.c,Math.ceil(j.kg/.6/su.ew));
+    else ad(su.c,j.kg/(mt==='mig'||mt==='las'?.95:.98));
+    if(mt==='mig'){ad('gas',arcH*.072);const sp=SPOOL[m.id]||15;spoolH=j.kg/.95/sp*(10/60)}
+    if(mt==='tig'){ad('arg',arcH*.06);ad('wred',arcH*.2)}
+    if(mt==='acdc'){ad('arg',arcH*.07);ad('wgrn',arcH*.2)}
+    if(mt==='las')ad('arg',arcH*.05);
+    if(mt==='sse')q=.85;
+    su.eff=eff}
+  const cutter=cm||(j.p==='cut'?m:null);
+  if(cutter&&j.cutH){cutH=j.cutH/cutter.s;if(cutter.g==='L')ad('arg',cutH*.03);else{ad('pte',cutH*.3);ad('ptm',cutH*.3)}}
+  for(const k in n)n[k]=Math.round(n[k]*100)/100;
+  const H=Math.max(1,Math.round((pr.h+weldH+spoolH+cutH)/(j.crew||1)));
+  return{meth:mt||(cutter.g==='L'?'lcut':'cut'),m:m||cutter,cm,q,n,H,prepH:pr.h,weldH,spoolH,cutH,bon:pr.bon,su}}
+function bestCutter(t){let b=null;for(const m of owned()){if(!(m.pr.includes('cut')||m.pr.includes('las')))continue;if((m.c||0)<t)continue;if(!b||m.s>b.s)b=m}return b}
+function plan(j){
+  if(j.p==='cut'){const c=bestCutter(j.t);return c?calc(j,null,null,c):null}
+  let cm=null;if(j.p==='stc'){cm=bestCutter(j.ct||j.t);if(!cm)return null}
+  let best=null;
+  for(const mt of allowed(j))for(const m of owned()){
+    if(!supports(m,mt)||(m.w||0)<j.t)continue;
+    if(mt==='mig'&&j.kg>=5&&!S.own.co2h)continue;
+    const o=calc(j,mt,m,cm);const sc=j.pay*o.q/o.H-matCost(o.n)/o.H*.5;
+    if(!best||sc>best.sc){best=o;best.sc=sc}}
+  return best}
+const eqMiss=j=>(j.eq||[]).filter(e=>!S.own[e]);
+const lvOk=j=>(j.lv||0)<=S.lvl;
+const canDo=j=>lvOk(j)&&plan(j)&&!eqMiss(j).length;
+const hoursOf=(j,o)=>o.H;
+const needs=(j,o)=>o.n;
+const matCost=n=>Object.keys(n).reduce((s,k)=>s+n[k]*ITEMS[k].usd/ITEMS[k].q,0);
+function missing(n){const out={};let cost=0;for(const k in n){const miss=n[k]-(S.inv[k]||0);if(miss>.001){const p=Math.ceil(miss/ITEMS[k].q-1e-9);out[k]=p;cost+=p*priceOf(k)*1.1}}return{out,cost}}
+const NEED={mma:'needW',sse:'needW',eni:'needW',mig:'needMIG',tig:'needTIG',acdc:'needACDC',las:'needW'};
+function why(j){
+  if(!lvOk(j))return t('lvlLock');
+  if(!plan(j)){
+    if((j.p==='cut'||j.p==='stc')&&!bestCutter(j.ct||j.t))return owned().some(m=>m.pr.includes('cut'))?`${j.ct||j.t} mm: ${t('weak')}`:t('needCUT');
+    const al=allowed(j);const has=al.some(mt=>owned().some(m=>supports(m,mt)));
+    return has?`${j.t} mm: ${t('weak')}`:t(NEED[al[0]])}
+  return `${t('needEq')}: ${eqMiss(j).map(e=>MI[e].n).join(', ')}`}
+const jobGroup=j=>{if(plan(j))return 'E';if((j.p==='cut'||j.p==='stc')&&!bestCutter(j.ct||j.t))return 'P';return {mma:'M',sse:'M',eni:'C',mig:'G',tig:'T',acdc:'A',las:'L'}[allowed(j)[0]]};
+const boardSize=()=>Math.round((3+S.lvl)*(owned().some(m=>m.g==='G')?1.25:1));
+
+function genJob(){
+  const pool=JOBS.filter(j=>lvOk(j)&&(j.rep<=S.rep+3||(canDo(j)&&j.rep<=S.rep+10)));
+  const can=pool.filter(canDo),cant=pool.filter(j=>!canDo(j));
+  const src=(cant.length&&(Math.random()<.25||!can.length))?cant:can;
+  const b=src[Math.floor(Math.random()*src.length)];
+  const f=.85+Math.random()*.3;
+  return Object.assign({},b,{id:S.seq++,pay:Math.round(b.pay*f),exp:6})}
+function refill(){let n=0;while(S.board.length<boardSize()){const j=genJob();S.board.push(j);n++;tipFor(j)}return n}
+function tipFor(j){const id=j.hq||(j.b?'bazik':j.p==='ss'?'ss':j.p==='al'?'al':j.p==='cut'?'plz':null);if(id)queueTip(id)}
+function queueTip(id){if(!S.tips[id]&&!S.tipQ.includes(id))S.tipQ.push(id)}
+
+function toast(msg,cls=''){const d=document.createElement('div');d.className=cls;d.textContent=msg;const box=$('toast');box.prepend(d);while(box.children.length>3)box.lastChild.remove();setTimeout(()=>d.remove(),3200)}
+function fly(txt){const s=document.createElement('span');s.className='fly';s.textContent=txt;$('top').appendChild(s);setTimeout(()=>s.remove(),1300)}
+
+/* ---- Eylemler ---- */
+function startJob(id){
+  const j=S.board.find(x=>x.id===id);if(!j||!canDo(j))return;
+  if(used()+(j.crew||1)>LVL[S.lvl].slots)return toast(t('noSlot'),'r');
+  const o=plan(j),n=needs(j,o),ms=missing(n);if(ms.cost>S.money)return toast(t('noMoney'),'r');
+  S.money-=ms.cost;for(const k in ms.out)S.inv[k]=(S.inv[k]||0)+ms.out[k]*ITEMS[k].q;
+  for(const k in n){S.inv[k]=Math.max(0,Math.round(((S.inv[k]||0)-n[k])*100)/100);
+    const it=ITEMS[k];if(it.raw)S.scrap[it.raw]+=(j.m[k]||0)*.05*it.kg}
+  const pay=Math.round(j.pay*o.q),adv=Math.round(pay*(j.av||0));
+  if(adv){S.money+=adv;toast(`${t('advL')}: +${fmt(adv)}`,'g')}
+  const h=hoursOf(j,o);
+  S.active.push({id:j.id,tr:j.tr,en:j.en,pay,adv,left:h,total:h,m:o.m.id,crew:j.crew||1,ready:0});
+  S.board=S.board.filter(x=>x.id!==id);
+  if(!S.tips.aci)queueTip('aci');
+  save();render()}
+function deliver(id){const a=S.active.find(x=>x.id===id);if(!a||!a.ready)return;
+  const got=a.pay-a.adv;S.money+=got;S.earned+=a.pay;S.done++;S.dDone++;S.dEarn+=a.pay;
+  const r=1+Math.floor(a.pay/150);S.rep+=r;S.active=S.active.filter(x=>x.id!==id);
+  fly('+'+fmt(got));toast(`✓ ${nm(a)} ${t('done')}  +${fmt(got)}  ★+${r}`,'g');
+  const nb=refill();save();render()}
+function buy(k,packs){const it=ITEMS[k];
+  if((S.inv[k]||0)+it.q*packs>cap(k)+.01)return toast(t('full'),'r');
+  const price=priceOf(k)*packs*(packs>=5?.9:1);if(price>S.money)return toast(t('noMoney'),'r');
+  S.money-=price;S.inv[k]=(S.inv[k]||0)+it.q*packs;toast(`${nm(it)} ×${packs} ${t('bought')}`,'g');save();render()}
+function buyMach(id){const m=MI[id];if(m.usd>S.money)return toast(t('noMoney'),'r');S.money-=m.usd;S.own[id]=1;
+  refill();toast(`${m.n} ${t('bought')}`,'g');save();render()}
+function move(i){const l=LVL[i];if(l.p>S.money)return toast(t('noMoney'),'r');S.money-=l.p;S.lvl=i;refill();toast(`${nm(l)} — ${t('cur')}`,'g');save();render()}
+function sellScrap(){let v=0;for(const k in S.scrap){v+=S.scrap[k]*SCRAP[k];S.scrap[k]=0}if(v<.5)return;S.money+=v;toast(`${t('scrapSold')}: +${fmt(v)}`,'g');save();render()}
+
+/* ---- Zaman ---- */
+function hourTick(silent){
+  S.hour++;let readied=0;
+  for(const a of S.active)if(!a.ready){a.left--;if(a.left<=0){a.ready=1;readied++;if(!silent)toast(`🔔 ${nm(a)} ${t('ready')}`,'g')}}
+  if(S.hour>=18){S.phase='night';acc=0}
+  return readied}
+function nextDay(){
+  S.day++;S.hour=8;const rent=LVL[S.lvl].rent;S.money-=rent;S._rent=rent;
+  S.board.forEach(j=>j.exp--);const gone=S.board.filter(j=>j.exp<=0);S.missed+=gone.length;S._gone=gone.length;
+  S.board=S.board.filter(j=>j.exp>0);
+  if(S.camp&&S.day>S.camp.until)S.camp=null;
+  if(!S.camp&&S.day%7===3){const keys=Object.keys(ITEMS);const k=keys[Math.floor(Math.random()*keys.length)];S.camp={k,d:(10+Math.floor(Math.random()*6))/100,until:S.day+1}}
+  S._new=refill();S.dDone=0;S.dEarn=0;S.phase='morning';save();render();morning()}
+
+let acc=0,last=performance.now();
+function loop(now){const dt=Math.min(1000,now-last);last=now;
+  if(S.phase==='day'&&S.speed>0&&!document.hidden&&!$('modal').classList.contains('on')&&!$('intro').classList.contains('on')){
+    acc+=dt*S.speed;let ch=0;while(acc>=HOUR&&S.phase==='day'){acc-=HOUR;hourTick();ch=1}
+    if(ch){save();render()}
+    if(S.phase==='day'&&S.tipQ.length&&S.tipDay!==S.day)showTip(S.tipQ[0])}
+  live();requestAnimationFrame(loop)}
+function live(){const frac=S.phase==='day'&&S.speed?acc/HOUR:0;
+  $('dayFill').style.width=Math.min(100,(S.hour-8+frac)/10*100)+'%';
+  document.querySelectorAll('[data-a]').forEach(el=>{const a=S.active.find(x=>x.id==el.dataset.a);if(a)el.style.width=a.ready?'100%':Math.min(100,(a.total-a.left+frac)/a.total*100)+'%'})}
+function catchUp(){
+  if(S.phase!=='day')return;
+  const hrs=Math.min(Math.floor((Date.now()-S.ts)/HOUR),18-S.hour);if(hrs<1)return;
+  let r=0;for(let i=0;i<hrs&&S.phase==='day';i++)r+=hourTick(1);
+  toast(`${t('away')}: ${hrs} ${t('hours')}${r?` · 🔔 ${r}`:''}`,'g');save()}
+
+/* ---- Çizim ---- */
+const PI={st:'<path d="M4 8h24M4 24h24M16 8v16" stroke="#1f5fae" stroke-width="4" stroke-linecap="round"/>',
+ss:'<rect x="4" y="11" width="24" height="10" rx="5" fill="#aab4bd" stroke="#5d6770" stroke-width="2"/><ellipse cx="26" cy="16" rx="2.5" ry="5" fill="#5d6770"/>',
+al:'<path d="M4 22l6-12h12l6 12z" fill="#c5ccd3" stroke="#6b7680" stroke-width="2"/><path d="M8 22h16" stroke="#6b7680" stroke-width="2"/>',
+cut:'<rect x="4" y="8" width="24" height="16" rx="2" fill="#4a4f55"/><path d="M8 16h16" stroke="#ff7a1a" stroke-width="3" stroke-dasharray="3 2"/>',
+stc:'<path d="M4 26L16 6l12 20M9 18h14" stroke="#1f5fae" stroke-width="3.5" fill="none" stroke-linejoin="round"/>',
+ci:'<circle cx="16" cy="16" r="11" fill="#5a5e63"/><circle cx="16" cy="16" r="4" fill="#2b2e31"/><path d="M8 9l6 5" stroke="#ff7a1a" stroke-width="2"/>'};
+const icon=p=>`<svg viewBox="0 0 32 32">${PI[p]}</svg>`;
+function machIcon(m){if(m.g==='E')return `<svg viewBox="0 0 32 32"><rect x="5" y="7" width="22" height="19" rx="4" fill="${GCOL.E}"/><circle cx="16" cy="16" r="5" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M16 9v3M16 20v3M9 16h3M20 16h3" stroke="#fff" stroke-width="2"/></svg>`;
+  return `<svg viewBox="0 0 32 32"><rect x="4" y="8" width="24" height="17" rx="3" fill="${GCOL[m.g]}"/><rect x="4" y="8" width="24" height="4" rx="2" fill="rgba(255,255,255,.3)"/><rect x="7" y="14" width="10" height="6" rx="1" fill="#14212b"/><circle cx="22" cy="17" r="3" fill="#eee"/><rect x="7" y="25" width="4" height="3" fill="#222"/><rect x="21" y="25" width="4" height="3" fill="#222"/></svg>`}
+/* karakterler */
+function ali(x,y,s=1,mood=''){return `<g transform="translate(${x},${y}) scale(${s})">
+<ellipse cx="0" cy="62" rx="18" ry="4" fill="rgba(0,0,0,.25)"/>
+<rect x="-9" y="34" width="7" height="28" rx="3" fill="#3b4a66"/><rect x="2" y="34" width="7" height="28" rx="3" fill="#3b4a66"/>
+<rect x="-13" y="4" width="26" height="34" rx="9" fill="#2f6fae"/><path d="M-13 14h26M-13 24h26M-4 4v34M5 4v34" stroke="rgba(255,255,255,.22)" stroke-width="2"/>
+<circle cx="0" cy="-8" r="11" fill="#e2b48c"/>
+<path d="M-12 -12 q12 -12 24 0 l3 2 h-30z" fill="#3a3530"/><rect x="-12" y="-14" width="24" height="4" rx="2" fill="#4a443d"/>
+<path d="M-6 -3 q3 3 6 0 q3 3 6 0" stroke="#3a2a20" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+<circle cx="-4" cy="-8" r="1.3" fill="#222"/><circle cx="4" cy="-8" r="1.3" fill="#222"/>${mood==='happy'?'<path d="M-4 1 q4 3 8 0" stroke="#7a3b2a" stroke-width="1.5" fill="none"/>':''}</g>`}
+function hocaFace(x,y,s=1){return `<g transform="translate(${x},${y}) scale(${s})">
+<rect x="-16" y="8" width="32" height="30" rx="10" fill="#0033A0"/><path d="M-16 18h32" stroke="#FC4C02" stroke-width="3"/>
+<circle cx="0" cy="-6" r="13" fill="#e8bf98"/><path d="M-12 -2 q12 18 24 0 q-2 10 -12 12 q-10 -2 -12 -12z" fill="#8d8d8d"/>
+<path d="M-13 -10 q13 -16 26 0" fill="#7a7a7a"/>
+<circle cx="-5" cy="-7" r="4.2" fill="none" stroke="#222" stroke-width="1.6"/><circle cx="5" cy="-7" r="4.2" fill="none" stroke="#222" stroke-width="1.6"/><path d="M-1 -7h2" stroke="#222" stroke-width="1.6"/>
+<circle cx="-5" cy="-7" r="1.2" fill="#222"/><circle cx="5" cy="-7" r="1.2" fill="#222"/><path d="M-4 2 q4 3 8 0" stroke="#5a3b2a" stroke-width="1.6" fill="none"/></g>`}
+const hocaAv=()=>`<svg viewBox="-24 -26 48 66">${hocaFace(0,0,1)}</svg>`;
+
+function machSvg(m,x){const y=148,big=m.v===380||m.g==='L';const w=big?52:40,h=m.g==='L'?56:big?50:32+(m.g==='G'?12:0);const top=y-h+40,col=GCOL[m.g];
+  let s=`<g><rect x="${x}" y="${top+h-2}" width="${w}" height="5" rx="2" fill="rgba(0,0,0,.3)"/>`;
+  if(m.g==='G'||m.g==='T'||m.g==='A')s+=`<rect x="${x+w-11}" y="${top-30}" width="10" height="32" rx="5" fill="${m.g==='G'?'#2e6b3a':'#3a6fb0'}"/>`;
+  s+=`<rect x="${x}" y="${top}" width="${w}" height="${h}" rx="4" fill="${col}"/><rect x="${x}" y="${top}" width="${w}" height="5" rx="3" fill="rgba(255,255,255,.3)"/>`;
+  s+=`<rect x="${x+5}" y="${top+9}" width="${Math.min(20,w-16)}" height="9" rx="2" fill="#14212b"/><text x="${x+7}" y="${top+16.5}" font-size="7" fill="#7cff9b" font-family="monospace">${m.g==='L'?'1.5k':m.a}</text>`;
+  s+=`<circle cx="${x+w-9}" cy="${top+13}" r="4.5" fill="#222"/><circle cx="${x+w-9}" cy="${top+13}" r="2" fill="#ddd"/>`;
+  if(big)s+=`<circle cx="${x+8}" cy="${top+h+3}" r="4" fill="#222"/><circle cx="${x+w-8}" cy="${top+h+3}" r="4" fill="#222"/>`;
+  return s+`<text x="${x+w/2}" y="${y+52}" text-anchor="middle" font-size="7.5" fill="#fff" font-family="Rubik,sans-serif" opacity=".92">${esc(m.sh)}</text></g>`}
+function welder(x,active){
+  let s=`<g transform="translate(${x},0)"><ellipse cx="0" cy="203" rx="22" ry="5" fill="rgba(0,0,0,.3)"/>`;
+  s+=`<rect x="-9" y="168" width="7" height="34" rx="3" fill="#3b4a66"/><rect x="2" y="168" width="7" height="34" rx="3" fill="#3b4a66"/>`;
+  s+=`<rect x="-13" y="128" width="26" height="44" rx="9" fill="#5b4a3a"/><rect x="-13" y="128" width="26" height="8" rx="4" fill="rgba(255,255,255,.15)"/>`;
+  s+=`<path d="M10 140 q 16 4 22 2" stroke="#5b4a3a" stroke-width="8" stroke-linecap="round" fill="none"/>`;
+  s+=`<path d="M-17 108 h34 v22 q-17 6 -34 0z" fill="#26292d"/><rect x="-9" y="114" width="18" height="7" rx="2" fill="${active?'#2c8a3c':'#1a3324'}"/>`;
+  if(active){s+=`<circle class="arc" cx="36" cy="142" r="9" fill="#fff6c9" opacity=".9"/><circle class="arc" cx="36" cy="142" r="20" fill="#ffd27a" opacity=".25"/>`;
+    for(let i=0;i<7;i++){const dx=(Math.cos(i*.9)*28).toFixed(1),dy=(-Math.abs(Math.sin(i*1.3))*26+14).toFixed(1);
+      s+=`<circle class="sp" cx="36" cy="142" r="1.6" fill="#ffb24a" style="--dx:${dx}px;--dy:${dy}px;animation-delay:${(i*.1).toFixed(2)}s"/>`}}
+  return s+'</g>'}
+function scene(){
+  const l=LVL[S.lvl];let s=`<defs><linearGradient id="fl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b544c"/><stop offset="1" stop-color="#3a3530"/></linearGradient><linearGradient id="lt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7d6" stop-opacity=".55"/><stop offset="1" stop-color="#fff7d6" stop-opacity="0"/></linearGradient></defs>`;
+  s+=`<rect width="400" height="160" fill="${l.wall}"/>`;
+  if(S.lvl===0){for(let r=0;r<8;r++)for(let c=0;c<11;c++)s+=`<rect x="${c*38+(r%2?19:0)-10}" y="${r*20}" width="36" height="18" rx="1" fill="rgba(0,0,0,${(((r*7+c*3)%5)/60+.04).toFixed(2)})"/>`;
+    s+=`<rect x="250" y="14" width="80" height="30" fill="${S.phase==='night'?'#1b2a44':'#9cc6e6'}" stroke="#5a4a3c" stroke-width="4"/><path d="M290 14v30" stroke="#5a4a3c" stroke-width="3"/>`}
+  else{s+=`<rect x="232" y="22" width="150" height="138" fill="#5f6a72"/>`;for(let i=0;i<13;i++)s+=`<rect x="232" y="${24+i*10.5}" width="150" height="3" fill="rgba(0,0,0,.18)"/>`;
+    s+=`<rect x="226" y="16" width="162" height="10" fill="#444b52"/>`;
+    if(S.lvl>=2)s+=`<rect x="20" y="20" width="60" height="40" fill="#9cc6e6" stroke="#444b52" stroke-width="3"/><rect x="100" y="20" width="60" height="40" fill="#9cc6e6" stroke="#444b52" stroke-width="3"/>`;
+    if(S.lvl>=3)s+=`<path d="M0 6h400" stroke="#e0a020" stroke-width="5"/><rect x="180" y="0" width="30" height="14" fill="#333"/><path d="M195 14v30" stroke="#333" stroke-width="2"/><rect x="186" y="44" width="18" height="10" fill="#e0a020"/>`}
+  s+=`<path d="M200 0 l-60 160 h120z" fill="url(#lt)" opacity=".5"/><circle cx="200" cy="4" r="6" fill="#fff4c2"/>`;
+  s+=`<rect y="160" width="400" height="60" fill="url(#fl)"/><path d="M0 160h400" stroke="rgba(255,255,255,.15)"/>`;
+  s+=`<rect x="20" y="70" width="90" height="56" rx="3" fill="#b88a55"/>`;for(let i=0;i<5;i++)for(let j=0;j<3;j++)s+=`<circle cx="${30+i*18}" cy="${80+j*18}" r="1.4" fill="#6b4f2e"/>`;
+  s+=`<path d="M34 82v30M52 84l8 26M76 82h18v8h-18z" stroke="#33383e" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+  const pr=Math.min(6,Math.floor((S.inv.pr||0)/6));for(let i=0;i<pr;i++)s+=`<rect x="${120+i*3}" y="${84-i*2}" width="6" height="${100+i*2}" rx="1" fill="#6b7178" stroke="#4a4f55"/>`;
+  s+=`<rect x="40" y="138" width="150" height="8" rx="2" fill="#6d5b48"/><rect x="48" y="146" width="7" height="50" fill="#4a3d30"/><rect x="176" y="146" width="7" height="50" fill="#4a3d30"/>`;
+  if(S.own.firin1||S.own.firin4)s+=`<rect x="150" y="104" width="22" height="34" rx="4" fill="#c0392b"/><rect x="153" y="110" width="16" height="6" rx="2" fill="#222"/><text x="161" y="129" font-size="6" fill="#fff" text-anchor="middle">MKF</text>`;
+  const ms=owned().slice(-4);let x=196;ms.forEach(m=>{s+=machSvg(m,x);x+=(m.v===380||m.g==='L'?52:40)+8});
+  const working=S.active.filter(a=>!a.ready).length;
+  if(S.phase==='day'&&S.active.length){const n=Math.min(3,Math.max(1,S.active.length));for(let i=0;i<n;i++)s+=welder(92-i*34,i<working)}
+  else s+=`<g transform="translate(-6,0)">${ali(96,140,1,'happy')}</g><g transform="translate(70,150)"><rect x="0" y="0" width="12" height="16" rx="2" fill="rgba(255,255,255,.55)"/><rect x="1" y="5" width="10" height="10" fill="#b5541c"/><path class="stm" d="M4 -2 q2 -4 0 -8M8 -2 q2 -4 0 -8" stroke="#fff" stroke-width="1.4" fill="none"/></g>`;
+  if(S.phase==='night')s+=`<rect width="400" height="220" fill="#0b1530" opacity=".45"/>`;
+  $('sceneSvg').innerHTML=s;$('placeLbl').textContent=nm(l)}
+
+/* ---- Giriş hikâyesi ---- */
+const IS=[
+()=>`<svg viewBox="0 0 400 300"><defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7c58b"/><stop offset=".6" stop-color="#f2e2c4"/></linearGradient><linearGradient id="lk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f86a8"/><stop offset="1" stop-color="#2c5875"/></linearGradient></defs>
+<rect width="400" height="300" fill="url(#sk)"/><circle cx="300" cy="80" r="26" fill="#fff1c9"/>
+<path d="M0 150 L40 110 L60 125 L85 80 L105 112 L130 70 L150 100 L175 60 L200 96 L230 72 L255 105 L285 85 L320 118 L350 95 L400 130 V170 H0z" fill="#8a7d8f"/>
+<path d="M0 160 L50 135 L90 150 L140 128 L190 150 L250 132 L310 150 L360 138 L400 150 V175 H0z" fill="#6f6676"/>
+<rect y="168" width="400" height="80" fill="url(#lk)"/><path d="M240 175 h120 M250 190 h90 M262 205 h60" stroke="#fff1c9" stroke-width="3" opacity=".5" stroke-linecap="round"/>
+<path d="M0 240 q100 -22 200 -6 q100 14 200 -6 V300 H0z" fill="#7a8f4e"/>
+${[30,70,350,380].map(x=>`<g><rect x="${x-2}" y="240" width="4" height="16" fill="#5a4630"/><circle cx="${x}" cy="236" r="13" fill="#7b8f5a"/><circle cx="${x+7}" cy="232" r="8" fill="#8fa36a"/></g>`).join('')}
+${[[120,222],[150,228],[185,220],[215,230]].map(([x,y])=>`<g><rect x="${x}" y="${y}" width="24" height="18" fill="#efe6d4"/><path d="M${x-3} ${y} l15 -10 l15 10z" fill="#b5541c"/><rect x="${x+9}" y="${y+8}" width="6" height="10" fill="#6b4f2e"/></g>`).join('')}</svg>`,
+()=>`<svg viewBox="0 0 400 300"><rect width="400" height="300" fill="#f2e2c4"/><rect y="230" width="400" height="70" fill="#a99a7d"/>
+<rect x="190" y="90" width="170" height="140" fill="#efe6d4"/><path d="M180 92 l95 -50 l95 50z" fill="#b5541c"/><rect x="215" y="120" width="34" height="34" fill="#8cb6d6" stroke="#6b4f2e" stroke-width="3"/><rect x="290" y="160" width="40" height="70" fill="#6b4f2e"/>
+<rect x="200" y="210" width="60" height="20" fill="#7a6a58"/><text x="230" y="224" font-size="9" fill="#fff" text-anchor="middle">⬇</text>
+<g transform="rotate(12 90 200)"><rect x="40" y="160" width="90" height="70" fill="none" stroke="#45494e" stroke-width="5"/><path d="M62 160v70M85 160v40M108 160v70M40 195h55" stroke="#45494e" stroke-width="4"/><path d="M85 200 l10 30" stroke="#b33" stroke-width="3" stroke-dasharray="4 3"/></g>
+${ali(160,170,1.4)}<text x="160" y="112" font-size="26" text-anchor="middle">💭</text></svg>`,
+()=>`<svg viewBox="0 0 400 300"><rect width="400" height="300" fill="#2a2420"/><circle cx="330" cy="60" r="18" fill="#fff4c2" opacity=".8"/>
+<rect x="130" y="20" width="140" height="262" rx="22" fill="#111"/><rect x="138" y="36" width="124" height="232" rx="12" fill="#F6F2E9"/>
+<rect x="138" y="36" width="124" height="30" rx="12" fill="#0033A0"/><text x="200" y="56" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">kaynak<tspan fill="#FC4C02">sarf</tspan>.com</text>
+<rect x="150" y="78" width="100" height="78" rx="8" fill="#fff"/><rect x="172" y="92" width="56" height="40" rx="5" fill="#1f5fae"/><rect x="178" y="100" width="22" height="9" fill="#14212b"/><circle cx="216" cy="106" r="5" fill="#eee"/>
+<text x="200" y="148" font-size="9" fill="#222" text-anchor="middle" font-weight="700">Zenweld ARC 120</text>
+<text x="200" y="176" font-size="13" fill="#0033A0" text-anchor="middle" font-weight="800">$130</text>
+<g style="transform-origin:200px 215px;animation:pulse 1.2s infinite"><rect x="152" y="200" width="96" height="30" rx="15" fill="#FC4C02"/><text x="200" y="220" font-size="12" fill="#fff" text-anchor="middle" font-weight="700">${S.lang==='tr'?'Sipariş ver':'Order now'}</text></g></svg>`,
+()=>`<svg viewBox="0 0 400 300"><rect width="400" height="300" fill="#f2e2c4"/><rect y="220" width="400" height="80" fill="#a99a7d"/>
+<g><rect x="20" y="150" width="150" height="70" rx="8" fill="#e9e9e9"/><rect x="120" y="160" width="50" height="40" rx="4" fill="#9cc6e6"/><circle cx="55" cy="222" r="14" fill="#333"/><circle cx="140" cy="222" r="14" fill="#333"/><text x="70" y="190" font-size="14" font-weight="700" fill="#FC4C02" text-anchor="middle">KARGO</text></g>
+<rect x="230" y="176" width="56" height="44" fill="#c9985e"/><path d="M230 190h56M258 176v44" stroke="#a87a44" stroke-width="3"/><text x="258" y="210" font-size="8" fill="#5a3a1a" text-anchor="middle">ARC 120</text>
+${ali(330,160,1.2,'happy')}<text x="330" y="118" font-size="22" text-anchor="middle">😊</text></svg>`,
+()=>`<svg viewBox="0 0 400 300"><rect width="400" height="300" fill="#3b3631"/>
+<rect x="40" y="30" width="320" height="200" rx="16" fill="#111"/><rect x="48" y="38" width="304" height="184" rx="10" fill="#cfe0ee"/>
+${hocaFace(200,120,3)}<rect x="270" y="150" width="70" height="60" rx="8" fill="#e2b48c" stroke="#111" stroke-width="3"/><g transform="translate(305,182) scale(.9)">${ali(0,-6,.9)}</g>
+<g><rect x="60" y="240" width="280" height="44" rx="12" fill="#fff"/><path d="M190 240 l10 -12 l10 12z" fill="#fff"/><text x="200" y="267" font-size="12" text-anchor="middle" fill="#222">${S.lang==='tr'?'"Ali\'m, önce elektrot açısı…"':'"Ali, the electrode angle first…"'}</text></g></svg>`,
+()=>`<svg viewBox="0 0 400 300"><rect width="400" height="300" fill="#2a2522"/>${[...Array(6)].map((_,r)=>[...Array(8)].map((_,c)=>`<rect x="${c*52+(r%2?26:0)-10}" y="${r*30}" width="48" height="26" fill="rgba(255,255,255,.04)"/>`).join('')).join('')}
+<rect y="262" width="400" height="38" fill="#3a3530"/>
+<g transform="translate(100,60)">${welder(0,1)}</g>
+<rect x="125" y="210" width="150" height="9" fill="#6d5b48"/><rect x="132" y="219" width="8" height="45" fill="#4a3d30"/><rect x="260" y="219" width="8" height="45" fill="#4a3d30"/>
+<rect x="300" y="226" width="50" height="38" rx="5" fill="#1f5fae"/><rect x="306" y="234" width="20" height="9" fill="#14212b"/><text x="308" y="241" font-size="7" fill="#7cff9b">90</text>
+<text x="200" y="70" font-size="40" font-weight="800" fill="#fff" text-anchor="middle" font-family="Rubik,sans-serif">Weld<tspan fill="#ff7a1a">Boss</tspan></text></svg>`];
+let iIdx=0,iTimer=null;
+function showIntro(){iIdx=0;$('intro').classList.add('on');drawIntro()}
+function drawIntro(){clearTimeout(iTimer);
+  $('istage').innerHTML=IS[iIdx]();$('icap').textContent=t('introT')[iIdx];
+  $('idots').innerHTML=IS.map((_,i)=>`<i class="${i===iIdx?'on':''}"></i>`).join('');
+  $('iskip').textContent=t('skip');$('inext').textContent=iIdx===IS.length-1?t('begin'):t('next');
+  if(iIdx<IS.length-1)iTimer=setTimeout(()=>{iIdx++;drawIntro()},6000)}
+function endIntro(){clearTimeout(iTimer);$('intro').classList.remove('on');if(S.phase==='intro'){S.phase='morning';refill();save();render();morning()}}
+
+/* ---- Pencereler ---- */
+function modal(html){$('mbox').innerHTML=html;$('modal').classList.add('on')}
+function closeModal(){$('modal').classList.remove('on')}
+function morning(){
+  const c=S.camp&&S.day<=S.camp.until?`<li>🏷️ ${t('campT')}: ${esc(nm(ITEMS[S.camp.k]))} −%${Math.round(S.camp.d*100)}</li>`:'';
+  modal(`<svg viewBox="0 0 120 70" style="width:140px;margin:0 auto;display:block"><path class="stm" d="M52 18 q4 -8 0 -14M62 18 q4 -8 0 -14M72 18 q4 -8 0 -14" stroke="#c9b9a6" stroke-width="2.5" fill="none"/><path d="M46 22 h40 l-6 22 q6 10 0 22 h-28 q-6 -12 0 -22z" fill="rgba(200,220,235,.5)" stroke="#8aa0b0" stroke-width="2"/><path d="M49 30 h34 l-4 14 q5 9 0 20 h-26 q-5 -11 0 -20z" fill="#b5541c"/><ellipse cx="66" cy="68" rx="30" ry="3" fill="#d9c9b0"/></svg>
+  <h3>${t('day')} ${S.day} · ${t('morning')}</h3>
+  <ul style="margin:0;padding-left:20px;display:grid;gap:4px">
+  <li>📋 ${t('newJobs')}: ${S.board.length}</li>${c}
+  <li>🏠 ${S._rent?`${t('rentT')}: −${fmt(S._rent)}`:t('noRent')}</li>
+  ${S._gone?`<li>💨 ${S._gone} ${t('expired')}</li>`:''}</ul>
+  <button class="go big" id="teaBtn">☕ ${t('tea')}</button>`)}
+function showTip(id){const h=HI[id];if(!h)return;S.tips[id]=1;S.tipDay=S.day;S.tipQ=S.tipQ.filter(x=>x!==id);save();
+  const [q]=h[S.lang];
+  modal(`<div class="hoca">${hocaAv()}<div class="bubble"><b>Ömer Hoca</b><br>${S.lang==='tr'?'Ali\'m, bir şey diyeceğim:':'Ali, a quick word:'} <i>${esc(q)}</i></div></div>
+  <div class="btns"><button class="go" data-hq="${id}">${t('more')}</button><button class="sm" id="closeM">${t('thanks')}</button></div>`)}
+function showQA(id){const h=HI[id];const [q,a]=h[S.lang];const lk=h.lk&&(ITEMS[h.lk]||MI[h.lk]);
+  modal(`<div class="hoca">${hocaAv()}<div class="bubble"><b>${esc(q)}</b><p style="margin:6px 0 0">${esc(a)}</p></div></div>
+  ${lk&&lk.slug?`<a class="site" href="${SITE}${lk.slug}" target="_blank" rel="noopener">${esc(lk.n||nm(lk))} — ${t('site')}</a>`:''}
+  <button class="sm" id="closeM">${t('thanks')}</button>`)}
+
+/* ---- Paneller ---- */
+const MNAME={mma:'pMMA',mig:'pMIG',tig:'pTIG',acdc:'pACDC',las:'pLAS',cut:'pCUT',lcut:'pLAS',sse:'pSSE',eni:'pENI'};
+const MAT={st:'steel',ss:'stainless',al:'alu',cut:'cutW',stc:'steel',ci:'cast'};
+function itemTags(n){return Object.keys(n).map(k=>{const it=ITEMS[k],have=S.inv[k]||0,miss=have+1e-6<n[k];
+  return `<span class="tag${miss?' miss':''}">${esc(nm(it).replace(/ \(.*\)$/,''))}: ${num(n[k])} ${it.u[S.lang==='tr'?0:1]}</span>`}).join('')}
+function pJobs(){
+  if(!S.board.length)return `<div class="slot empty">${t('nobody')}</div>`;
+  return S.board.map(j=>{const ok=canDo(j);let body='';
+    if(ok){const o=plan(j),n=needs(j,o),mc=matCost(n),ms=missing(n),pay=Math.round(j.pay*o.q),net=pay-mc,adv=Math.round(pay*(j.av||0));
+      const co2=(j.p==='st'||j.p==='stc')&&j.kg>=5&&!S.own.co2h&&owned().some(m=>m.pr.includes('mig'));
+      const hb=`${t('prepL')} ${num(o.prepH)}${o.weldH?` + ${t('weldL')} ${num(o.weldH)}`:''}${o.cutH?` + ${t('cutL')} ${num(o.cutH)}`:''}${o.spoolH>=.05?` + ${t('spoolL')} ${num(o.spoolH)}`:''} ${t('hours')}${j.crew>1?` ÷ ${j.crew}`:''}`;
+      body=`<div class="tags"><span class="tag m">${esc(o.m.n)} · ${t(MNAME[o.meth])}${o.su&&o.su.I?` · ${o.su.lb} @ ${o.su.I} A · ${t('arcL')} %${Math.round(o.su.eff*100)}`:''}${o.cm?` + ${esc(o.cm.n)}`:''}</span>${o.bon.map(x=>`<span class="tag m">✓ ${t('bon_'+x)}</span>`).join('')}${(j.eq||[]).map(e=>`<span class="tag m">✓ ${esc(MI[e].n)}</span>`).join('')}${itemTags(n)}</div>
+      <div class="sub">⏱ ${hb}</div>${o.meth==='sse'?`<div class="warn">${t('lowQ')}</div>`:''}${co2?`<div class="warn">${t('co2Hint')}</div>`:''}
+      <div class="calc"><span>${t('payL')}</span><b class="pos">+${fmt(pay)}</b>${adv?`<span>${t('advL')}</span><b class="pos">${fmt(adv)}</b>`:''}<span>${t('costL')}</span><b class="neg">−${fmt(mc)}</b><span class="tot">${t('netL')}</span><b class="tot ${net>=0?'pos':'neg'}">${net>=0?'+':''}${fmt(net)}</b></div>
+      ${ms.cost?`<div class="warn">${t('missL')}: ${Object.keys(ms.out).map(k=>`${ms.out[k]}× ${esc(nm(ITEMS[k]))}`).join(', ')} (−${fmt(ms.cost)})</div>`:''}
+      <div class="act"><span class="money">${fmt(pay)}</span><div class="btns">${j.hq?`<button class="hoca-btn" data-hq="${j.hq}">${t('askHoca')}</button>`:''}<button class="go" data-start="${j.id}">${t('start')}</button></div></div>`}
+    else body=`<div class="act"><span class="money">${fmt(j.pay)}</span><div class="btns">${j.hq?`<button class="hoca-btn" data-hq="${j.hq}">${t('askHoca')}</button>`:''}<button class="sm" data-goto="${jobGroup(j)}">${esc(why(j))} →</button></div></div>`;
+    const o=ok?plan(j):null;
+    return `<div class="card${j.exp<=1?' hot':''}"><div class="hd"><div class="ico">${icon(j.p)}</div><div><div class="nm">${esc(nm(j))}</div>
+    <div class="sub">${j.t} mm ${t(MAT[j.p])} · ${o?hoursOf(j,o)+' '+t('hours'):(j.kg?num(j.kg)+' kg':num(j.cutH)+' '+t('hours'))}${j.crew>1?` · ${j.crew} ${t('crew')}`:''} · ${j.exp} ${t('expires')}</div></div></div>
+    ${j.exp<=1?`<div class="warn">⏳ ${t('impatient')}</div>`:''}${body}</div>`}).join('')}
+function machCard(m){const own=S.own[m.id];const l=LVL[S.lvl];
+  const lock=m.g==='L'&&!l.las?t('needLas'):m.v>l.v?t('need380'):'';
+  const spec=m.g==='E'?[nm(m)]:[`${m.g==='L'?m.d:m.a+' A'}`,`${m.v}V`,m.g==='L'?'':`${t('duty')} ${m.d}`,m.w?`${t('cap')} ≤${m.w} mm`:'',m.c?`${t('cutCap')} ≤${m.c} mm`:'',SPOOL[m.id]?`${SPOOL[m.id]} kg ${S.lang==='tr'?'makara':'spool'}`:''].filter(Boolean);
+  return `<div class="card${own?' own':''}"><div class="hd"><div class="ico">${machIcon(m)}</div><div><div class="nm">${esc(m.n)}</div><div class="sub">${m.g==='E'?(m.opt?t('optional'):t('gE')):esc(m.b)+' · '+m.pr.map(p=>t(MNAME[p])).join(' / ')}</div></div></div>
+  <div class="tags">${spec.map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</div>
+  <div class="act">${own?`<span class="owned">✓ ${t('owned')}</span>`:`<span class="price">${fmt(m.usd)}</span>`}
+  <div class="btns">${m.slug?`<a class="site" href="${SITE}${m.slug}" target="_blank" rel="noopener">${t('site')}</a>`:''}${own?'':lock?`<span class="lock">${lock}</span>`:`<button class="go" data-mach="${m.id}">${t('buy')}</button>`}</div></div></div>`}
+function itemCard(k){const it=ITEMS[k],u=it.u[S.lang==='tr'?0:1],c=S.camp&&S.camp.k===k&&S.day<=S.camp.until;
+  return `<div class="card${c?' hot':''}"><div class="hd"><div class="ico"><svg viewBox="0 0 32 32"><rect x="5" y="9" width="22" height="16" rx="3" fill="${it.c}"/><rect x="5" y="9" width="22" height="4" rx="2" fill="rgba(255,255,255,.35)"/></svg></div>
+  <div><div class="nm">${esc(nm(it))}</div><div class="sub">${c?`<span class="tag camp">−%${Math.round(S.camp.d*100)}</span> `:''}<span class="price" style="font-size:15px">${c?`<s>${fmt(it.usd)}</s>`:''}${fmt(priceOf(k))}</span> / ${t('pack')} (${it.q} ${u})</div></div></div>
+  <div class="act"><span class="qty">${t('stock')}: ${num(S.inv[k]||0)}${CAP[k]?` / ${cap(k)}`:''} ${u}</span><div class="btns">${it.slug?`<a class="site" href="${SITE}${it.slug}" target="_blank" rel="noopener">${t('site')}</a>`:''}
+  <button class="sm" data-buy="${k}" data-q="1">+1</button><button class="sm" data-buy="${k}" data-q="5">+5 · −10%</button></div></div></div>`}
+function pMarket(){
+  const f=S.mf;const chips=['all',...GROUPS,'E','C','R'].map(g=>`<button data-mf="${g}" class="${f===g?'on':''}">${g==='all'?t('all'):t('g'+g)}</button>`).join('');
+  let h=`<div class="chips">${chips}</div>`;
+  for(const g of GROUPS){if(f!=='all'&&f!==g)continue;h+=`<h3 class="grp">${t('g'+g)}</h3>`+MACH.filter(m=>m.g===g).sort((a,b)=>a.usd-b.usd).map(machCard).join('')}
+  if(f==='all'||f==='E')h+=`<h3 class="grp">${t('gE')}</h3>`+EQ.map(machCard).join('');
+  for(const g of ['C','R']){if(f!=='all'&&f!==g)continue;h+=`<h3 class="grp">${t('g'+g)}</h3>`+Object.keys(ITEMS).filter(k=>ITEMS[k].g===g).map(itemCard).join('')}
+  return h}
+function pShop(){
+  const st=`<div class="stat"><div><b>${S.done}</b><span class="mute">${t('done2')}</span></div><div><b>${fmt(S.earned)}</b><span class="mute">${t('earned')}</span></div><div><b>${S.day}</b><span class="mute">${t('days')}</span></div></div>`;
+  const depo=`<div class="card"><div class="nm">📦 ${t('depo')}</div>${Object.keys(CAP).map(k=>{const v=S.inv[k]||0,c=cap(k),u=ITEMS[k].u[0];return `<div><div class="act"><span class="mute">${esc(nm(ITEMS[k]).replace(/ \(.*\)$/,''))}</span><span class="qty">${num(v)} / ${c} ${u}</span></div><div class="meter"><i style="width:${Math.min(100,v/c*100)}%"></i></div></div>`}).join('')}
+  <div class="act"><span>♻️ ${t('scrap')}: ${num(S.scrap.fe+S.scrap.ss+S.scrap.al)} kg (≈${fmt(S.scrap.fe*SCRAP.fe+S.scrap.ss*SCRAP.ss+S.scrap.al*SCRAP.al)})</span><button class="sm" id="scrapBtn">${t('sellScrap')}</button></div></div>`;
+  const qa=`<div class="card"><div class="hoca">${hocaAv()}<div><div class="nm">${t('hocaQ')}</div><div class="sub">Ömer Hoca</div></div></div>${HOCA.map(h=>`<button class="sm" style="text-align:left;justify-content:flex-start" data-hq="${h.id}">${esc(h[S.lang][0])}</button>`).join('')}</div>`;
+  const lv=LVL.map((l,i)=>`<div class="card"><div class="hd"><div class="ico" style="background:${l.wall}"><svg viewBox="0 0 32 32"><path d="M4 28V13l12-8 12 8v15z" fill="rgba(255,255,255,.35)"/><rect x="12" y="18" width="8" height="10" fill="rgba(0,0,0,.35)"/></svg></div>
+    <div><div class="nm">${esc(nm(l))}</div><div class="sub">${l.slots} ${t('slots')} · ${l.v}V${l.las?' · '+t('pLAS'):''} · ${t('depo')} ×${l.d} · ${fmt(l.rent)} ${t('rentL')}</div></div></div>
+    <div class="act">${i===S.lvl?`<span class="owned">✓ ${t('cur')}</span>`:i<S.lvl?`<span class="mute">—</span>`:
+    `<span class="price">${fmt(l.p)}</span>${S.rep<l.rep?`<span class="lock">${t('rep')} ★${l.rep}</span>`:`<button class="go" data-move="${i}">${t('move')}</button>`}`}</div></div>`).join('');
+  return st+qa+depo+lv+`<button class="sm" id="replayBtn">🎬 ${t('replay')}</button><button class="reset" id="resetBtn">${t('reset')}</button>`}
+
+function render(){
+  document.documentElement.lang=S.lang;
+  $('money').textContent=fmt(S.money);$('money').classList.toggle('neg',S.money<0);
+  $('rep').textContent='★ '+S.rep;$('langBtn').textContent=S.lang==='tr'?'EN':'TR';
+  $('dayLbl').textContent=`${t('day')} ${S.day} · ${String(S.hour).padStart(2,'0')}:00${S.phase==='night'?' 🌙':''}`;
+  document.querySelectorAll('.spd').forEach(b=>b.classList.toggle('on',+b.dataset.s===S.speed));
+  $('nightBox').innerHTML=S.phase==='night'?`<div class="night" style="margin-top:12px"><b>🌙 ${t('nightT')}</b><span>${t('nightS')}: ${S.dDone} ${t('jobsDone')} · +${fmt(S.dEarn)}</span><button class="go big" id="nextBtn">${t('nextDay')} →</button></div>`
+    :S.phase==='morning'?`<div class="night" style="margin-top:12px;background:#5a3b1e"><button class="go big" id="teaBtn2">☕ ${t('tea')}</button></div>`:'';
+  const sl=LVL[S.lvl].slots;$('hBench').textContent=`${t('bench')} (${used()}/${sl})`;
+  let h=S.active.map(a=>`<div class="slot${a.ready?' ready':''}"><div class="t"><span>${esc(nm(a))}${a.crew>1?` <span class="mute">×${a.crew}</span>`:''}</span><span class="mute">${a.ready?'✓':`${a.left} ${t('hours')} ${t('left')}`}</span></div><div class="sub mute">${esc(MI[a.m]?MI[a.m].n:'')}</div><div class="bar"><i data-a="${a.id}"></i></div>${a.ready?`<button class="deliver" data-dlv="${a.id}">💰 ${t('deliver')} +${fmt(a.pay-a.adv)}</button>`:''}</div>`).join('');
+  for(let i=used();i<sl;i++)h+=`<div class="slot empty">${t('empty')}</div>`;
+  $('slots').innerHTML=h;
+  document.querySelectorAll('#tabs button').forEach(b=>{b.classList.toggle('on',b.dataset.t===tab);b.querySelector('span').textContent=t(b.dataset.t)});
+  $('hTab').textContent=t({jobs:'hJobs',market:'hMarket',shop:'hShop'}[tab]);
+  $('panel').innerHTML={jobs:pJobs,market:pMarket,shop:pShop}[tab]();
+  $('note').textContent={jobs:t('noteJobs'),market:t('noteMarket'),shop:t('noteShop')}[tab];
+  scene();live()}
+function goTab(x){tab=x;render();$('tabs').scrollIntoView({behavior:'smooth',block:'start'})}
+function bismillah(){closeModal();S.phase='day';acc=0;if(!S.tips.hello){queueTip('aci');S.tips.hello=1}save();render()}
+
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.start)startJob(+b.dataset.start);
+  else if(b.dataset.dlv)deliver(+b.dataset.dlv);
+  else if(b.dataset.buy)buy(b.dataset.buy,+b.dataset.q);
+  else if(b.dataset.mach)buyMach(b.dataset.mach);
+  else if(b.dataset.move)move(+b.dataset.move);
+  else if(b.dataset.hq)showQA(b.dataset.hq);
+  else if(b.dataset.goto){S.mf=b.dataset.goto;goTab('market')}
+  else if(b.dataset.mf){S.mf=b.dataset.mf;save();render()}
+  else if(b.dataset.t)goTab(b.dataset.t);
+  else if(b.dataset.s!==undefined&&b.classList.contains('spd')){S.speed=+b.dataset.s;save();render()}
+  else if(b.id==='langBtn'){S.lang=S.lang==='tr'?'en':'tr';save();render();if($('intro').classList.contains('on'))drawIntro()}
+  else if(b.id==='nextBtn')nextDay();
+  else if(b.id==='teaBtn'||b.id==='teaBtn2')bismillah();
+  else if(b.id==='closeM'){closeModal();if(S.phase==='morning')morning()}
+  else if(b.id==='scrapBtn')sellScrap();
+  else if(b.id==='replayBtn')showIntro();
+  else if(b.id==='iskip')endIntro();
+  else if(b.id==='inext'){if(iIdx<IS.length-1){iIdx++;drawIntro()}else endIntro()}
+  else if(b.id==='resetBtn')modal(`<h3>${t('reset')}</h3><p>${t('resetQ')}</p><div class="btns"><button class="go" id="doReset" style="background:var(--bad)">${t('yes')}</button><button class="sm" id="noReset">${t('no')}</button></div>`);
+  else if(b.id==='doReset'){const lang=S.lang;S=fresh();S.lang=lang;save();closeModal();tab='jobs';render();showIntro()}
+  else if(b.id==='noReset')closeModal()});
+
+catchUp();render();
+if(S.phase==='intro')showIntro();else if(S.phase==='morning')morning();
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
